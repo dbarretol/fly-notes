@@ -450,3 +450,13 @@ def test_task_manager_starts_no_threads(temp_tasks_file):
     tm.delete_task(tm.tasks[0].id)
     tm.undo()
     assert threading.active_count() == before
+
+
+def test_duplicate_ids_are_replaced_on_load(temp_tasks_file):
+    with open(temp_tasks_file, "w", encoding="utf-8") as fh:
+        json.dump([{"id": "x", "text": "first"}, {"id": "x", "text": "second"}], fh)
+    tm = TaskManager(tasks_file=temp_tasks_file)
+    assert [t.text for t in tm.tasks] == ["first", "second"]
+    assert tm.tasks[0].id != tm.tasks[1].id
+    tm.delete_task(tm.tasks[1].id)
+    assert [t.text for t in tm.tasks] == ["first"]

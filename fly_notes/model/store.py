@@ -19,7 +19,7 @@ from dataclasses import replace
 from datetime import datetime
 from typing import Protocol
 
-from .task import MAX_TEXT_LENGTH, Task
+from .task import MAX_TEXT_LENGTH, Task, new_task_id
 
 logger = logging.getLogger(__name__)
 
@@ -307,12 +307,23 @@ class TaskManager:
             raise TypeError(f"Expected list, got {type(data).__name__}")
         sanitised: list[Task] = []
         skipped = 0
+        repaired = 0
+        seen: set[str] = set()
         for item in data:
             try:
-                sanitised.append(Task.from_dict(item))
+                task = Task.from_dict(item)
             except (TypeError, ValueError) as exc:
                 skipped += 1
                 logger.warning("Skipping malformed task: %s", exc)
+                continue
+            if task.id in seen:
+                task = replace(task, id=new_task_id())
+                repaired += 1
+                logger.warning("Replaced a duplicate task id with a fresh one")
+            seen.add(task.id)
+            sanitised.append(task)
+        if repaired:
+            self._report(f"{repaired} duplicate task id(s) in {path} were replaced with fresh ids.")
         return sanitised, skipped
 
     def _recover_from_unreadable_file(self, exc: Exception) -> None:
