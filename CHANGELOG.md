@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One invalid value in `config.json` no longer discards the whole file: only that value goes
+  back to its default, and the theme and the other settings still apply. A pair of values that
+  contradict each other (such as `min_width` above `default_width`) both go back to their
+  defaults. After startup, a dialog lists the values that were not used. ([#115])
+
 ## [1.1.1] - 2026-12-22
 
 Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json` and
@@ -301,3 +308,4 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
 [#112]: https://github.com/dbarretol/fly-notes/issues/112
 [#113]: https://github.com/dbarretol/fly-notes/issues/113
+[#115]: https://github.com/dbarretol/fly-notes/issues/115
