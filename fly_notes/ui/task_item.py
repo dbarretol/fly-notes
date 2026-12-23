@@ -15,7 +15,13 @@ from collections.abc import Callable
 
 from ..config import AppConfig
 from .checkbox import CustomCheckbox
-from .drawing import RoundedRect, blend_alpha_hex, draw_rounded_rect, recolor_rounded_rect
+from .drawing import (
+    RoundedRect,
+    blend_alpha_hex,
+    draw_rounded_rect,
+    move_rounded_rect,
+    recolor_rounded_rect,
+)
 
 # Never wrap narrower than this, so a tiny window doesn't stack one word per line.
 _MIN_WRAP_WIDTH = 60
@@ -102,7 +108,8 @@ class TaskItem(tk.Frame):
         self._shadow_fill = blend_alpha_hex(
             self._cfg.colors.shadow_color, self._cfg.colors.content_bg
         )
-        # The main card's canvas items and the size they were drawn at.
+        # The canvas items of the shadow and the main card, and the size they were drawn at.
+        self._shadow: RoundedRect | None = None
         self._card: RoundedRect | None = None
         self._card_size = (0, 0)
 
@@ -590,44 +597,45 @@ class TaskItem(tk.Frame):
         else:
             outline, outline_width = self._resting_outline(), 1
 
-        # Hover, focus, drag and status changes keep the size: recolour the
-        # existing items instead of deleting and recreating all fourteen.
-        if self._card is not None and self._card_size == (w, h):
-            recolor_rounded_rect(
-                self._card_canvas, self._card, self._card_fill, outline, outline_width
-            )
-            return
-
-        self._card_canvas.delete("card")
-        self._card_size = (w, h)
         r = self._radius
         off = self._shadow_px
+        if self._card is None or self._shadow is None:
+            # Shadow: a solid rounded rect offset down-right, drawn first so the
+            # main card (drawn on top, inset by `off`) leaves only a thin sliver
+            # visible along the bottom/right edges — a cheap drop-shadow with no
+            # real alpha compositing support in Tk.
+            self._shadow = draw_rounded_rect(
+                self._card_canvas,
+                off,
+                off,
+                w,
+                h,
+                r,
+                fill=self._shadow_fill,
+                outline=self._shadow_fill,
+                width=0,
+                tags=("card",),
+            )
+            self._card = draw_rounded_rect(
+                self._card_canvas,
+                0,
+                0,
+                w - off,
+                h - off,
+                r,
+                fill=self._card_fill,
+                outline=outline,
+                width=outline_width,
+                tags=("card",),
+            )
+            self._card_size = (w, h)
+            return
 
-        # Shadow: a solid rounded rect offset down-right, drawn first so the
-        # main card (drawn on top, inset by `off`) leaves only a thin sliver
-        # visible along the bottom/right edges — a cheap drop-shadow with no
-        # real alpha compositing support in Tk.
-        draw_rounded_rect(
-            self._card_canvas,
-            off,
-            off,
-            w,
-            h,
-            r,
-            fill=self._shadow_fill,
-            outline=self._shadow_fill,
-            width=0,
-            tags=("card",),
-        )
-        self._card = draw_rounded_rect(
-            self._card_canvas,
-            0,
-            0,
-            w - off,
-            h - off,
-            r,
-            fill=self._card_fill,
-            outline=outline,
-            width=outline_width,
-            tags=("card",),
-        )
+        # A resize (every row, on every motion event while the window is being
+        # resized) moves the existing fourteen items instead of recreating them.
+        if self._card_size != (w, h):
+            move_rounded_rect(self._card_canvas, self._shadow, off, off, w, h, r)
+            move_rounded_rect(self._card_canvas, self._card, 0, 0, w - off, h - off, r)
+            self._card_size = (w, h)
+        # Hover, focus, drag and status changes only change the colours.
+        recolor_rounded_rect(self._card_canvas, self._card, self._card_fill, outline, outline_width)
