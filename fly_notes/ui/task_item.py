@@ -516,6 +516,10 @@ class TaskItem(tk.Frame):
     def set_bg(self, color: str) -> None:
         self._set_row_bg(color)
 
+    def reset_bg(self) -> None:
+        """Restore the row's own background: completed rows keep ``item_bg_completed``."""
+        self._apply_base_bg()
+
     def set_drag_active(self, active: bool) -> None:
         self._drag_active = active
         self._redraw_card()

@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the repeated id is replaced with a new one when the file is loaded, and you are told. A
   `completed` value that is not `true` or `false` (such as `"false"`) now counts as not
   completed, with a warning. ([#85])
+- A completed task you drag and drop keeps its completed background. It used to get the
+  pending background until the pointer left it, which showed when `item_bg_completed` differs
+  from `item_bg`. ([#86])
 - Contrast validation now also covers `header_icon` on `header_bg`, `text_primary` on
   `entry_bg` and `text_placeholder` on `entry_bg`, matching the keys added in 1.1.0. ([#87])
 - The resize grips along the header now use the header color, so they no longer draw a
@@ -277,6 +280,7 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#83]: https://github.com/dbarretol/fly-notes/issues/83
 [#84]: https://github.com/dbarretol/fly-notes/issues/84
 [#85]: https://github.com/dbarretol/fly-notes/issues/85
+[#86]: https://github.com/dbarretol/fly-notes/issues/86
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
