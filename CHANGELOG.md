@@ -38,6 +38,8 @@ Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json
   lighter frame around it. ([#98])
 - Resizing the window with many tasks is much faster: with 100 tasks, a quick drag that used to
   take seconds to catch up now follows the pointer. ([#112])
+- The window opens faster with many tasks: with 100 tasks, startup takes about a quarter less
+  time. ([#113])
 
 ### Changed
 
@@ -298,3 +300,4 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
 [#112]: https://github.com/dbarretol/fly-notes/issues/112
+[#113]: https://github.com/dbarretol/fly-notes/issues/113
