@@ -9,6 +9,7 @@ any connected monitor (e.g. a laptop undocked from an external screen).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -126,10 +127,8 @@ def _update_state(path: str, key: str, value: Any) -> None:
             json.dump(data, fh, indent=2)
         os.replace(tmp_path, path)
     except BaseException:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(tmp_path)
-        except OSError:
-            pass
         raise
 
 

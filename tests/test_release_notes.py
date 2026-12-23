@@ -8,7 +8,8 @@ import pytest
 
 _PATH = Path(__file__).resolve().parent.parent / "scripts" / "release_notes.py"
 _spec = importlib.util.spec_from_file_location("release_notes", _PATH)
-assert _spec is not None and _spec.loader is not None
+assert _spec is not None
+assert _spec.loader is not None
 release_notes = importlib.util.module_from_spec(_spec)
 sys.modules["release_notes"] = release_notes
 _spec.loader.exec_module(release_notes)
@@ -50,6 +51,7 @@ def test_notes_have_the_section_download_and_compare_link():
     assert "Undo" not in notes
     assert "Something not released" not in notes
     assert f"SHA-256: `{SHA}`" in notes
+    assert "`gh attestation verify FlyNotes.exe -R dbarretol/fly-notes`" in notes
     assert notes.endswith(
         "**Full changelog**: https://github.com/dbarretol/fly-notes/compare/v0.2.0...v0.3.0\n"
     )

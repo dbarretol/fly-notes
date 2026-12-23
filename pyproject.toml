@@ -1,6 +1,6 @@
 [project]
 name = "fly-notes"
-version = "1.1.1"
+version = "1.2.0"
 description = "A minimal floating, always-on-top task widget for Windows 11, built with Python + Tkinter."
 readme = "README.md"
 license = "MIT"
@@ -37,8 +37,13 @@ Issues = "https://github.com/dbarretol/fly-notes/issues"
 requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["fly_notes", "fly_notes.model", "fly_notes.platform", "fly_notes.ui"]
+# Every package under fly_notes/ is found by itself, so a new one can't be left out of the build.
+[tool.setuptools.packages.find]
+include = ["fly_notes*"]
+
+# The window icon ships inside the package, so an installed copy has it too.
+[tool.setuptools.package-data]
+fly_notes = ["assets/*.ico"]
 
 [tool.ruff]
 line-length = 100
@@ -46,7 +51,7 @@ target-version = "py312"
 extend-exclude = ["build", "dist"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "RUF", "PLC0415"]
+select = ["E", "F", "W", "I", "UP", "B", "RUF", "PLC0415", "PT", "SIM", "C4", "PIE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

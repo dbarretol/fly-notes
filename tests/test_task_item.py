@@ -5,9 +5,11 @@ import tkinter as tk
 import types
 from typing import cast
 
+import pytest
+
 from fly_notes.config import default_config
 from fly_notes.ui import task_item as task_item_module
-from fly_notes.ui.task_item import TaskItem
+from fly_notes.ui.task_item import RowCallbacks, RowHeights, TaskItem
 from fly_notes.ui.task_list import TaskListView
 
 # ── State, hover and drag callbacks ───────────
@@ -50,7 +52,11 @@ def test_task_item_drag_callbacks(root, cfg):
         stop_called = True
 
     item = TaskItem(
-        root, cfg, task_id="123", text="Drag Task", on_drag_start=on_start, on_drag_stop=on_stop
+        root,
+        cfg,
+        task_id="123",
+        text="Drag Task",
+        callbacks=RowCallbacks(on_drag_start=on_start, on_drag_stop=on_stop),
     )
 
     event = cast(tk.Event, types.SimpleNamespace(x_root=0, y_root=0))
@@ -102,7 +108,8 @@ def test_task_item_card_canvas_gets_real_size_and_draws_rounded_shapes(root, cfg
 
         assert item._card_canvas.winfo_width() > 1
         assert item._card_canvas.winfo_height() > 1
-        assert len(item._card_canvas.find_withtag("card")) == 14
+        # The card only: the presets' shadow is fully transparent, so it is not drawn.
+        assert len(item._card_canvas.find_withtag("card")) == 7
 
         item.destroy()
     finally:
@@ -216,7 +223,8 @@ def test_long_task_text_wraps_to_fit_the_default_width(root, cfg):
         # The whole text fits in the label's width: nothing is clipped at the edge.
         assert item._label.winfo_reqwidth() <= item._label.winfo_width() + 1
         assert item._card_canvas.winfo_height() > 2 * short_height - 20
-        assert len(item._card_canvas.find_withtag("card")) == 14
+        # The card only: the presets' shadow is fully transparent, so it is not drawn.
+        assert len(item._card_canvas.find_withtag("card")) == 7
     finally:
         win.destroy()
 
@@ -288,7 +296,9 @@ def test_scroll_region_and_increment_follow_wrapped_rows(root, cfg):
 def _editable_item(root, cfg, text="Original", on_text_change=None):
     win = tk.Toplevel(root)
     win.geometry("320x120+0+0")
-    item = TaskItem(win, cfg, task_id="1", text=text, on_text_change=on_text_change)
+    item = TaskItem(
+        win, cfg, task_id="1", text=text, callbacks=RowCallbacks(on_text_change=on_text_change)
+    )
     item.pack(fill="x")
     win.update()
     return win, item
@@ -545,18 +555,45 @@ def test_focus_ring_is_recoloured_in_place(root, cfg):
         win.destroy()
 
 
-def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
+def _with_shadow(cfg):
+    return dataclasses.replace(
+        cfg, colors=dataclasses.replace(cfg.colors, shadow_color="#00000040")
+    )
+
+
+def test_a_transparent_shadow_is_neither_drawn_nor_given_room(root, cfg):
     win, item = _drawn_item(root, cfg)
+    try:
+        assert item._shadow is None
+        assert item._shadow_px == 0
+    finally:
+        win.destroy()
+
+
+def test_a_visible_shadow_is_drawn_behind_the_card(root, cfg):
+    win, item = _drawn_item(root, _with_shadow(cfg))
+    try:
+        assert item._shadow is not None
+        assert item._shadow_px == 2
+        assert len(item._card_canvas.find_withtag("card")) == 14
+    finally:
+        win.destroy()
+
+
+def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
+    win, item = _drawn_item(root, _with_shadow(cfg))
     try:
         canvas = item._card_canvas
         items = canvas.find_withtag("card")
         card, shadow = item._card, item._shadow
-        assert card is not None and shadow is not None
+        assert card is not None
+        assert shadow is not None
         w, h = item._card_size
         item._redraw_card(w + 40, h + 10)
 
         assert canvas.find_withtag("card") == items
-        assert item._card is card and item._shadow is shadow
+        assert item._card is card
+        assert item._shadow is shadow
         assert item._card_size == (w + 40, h + 10)
         off, r = item._shadow_px, item._radius
         assert canvas.coords(card.border) == [0, 0, w + 40 - off, h + 10 - off]
@@ -575,7 +612,7 @@ def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
 
 def test_a_resized_card_matches_a_freshly_drawn_one(root, cfg):
     """Moving the items gives the same geometry as drawing them at that size."""
-    win, item = _drawn_item(root, cfg)
+    win, item = _drawn_item(root, _with_shadow(cfg))
     try:
         w, h = item._card_size
         item._redraw_card(w + 25, h + 7)
@@ -642,5 +679,35 @@ def test_a_different_item_border_draws_a_card_border(root, cfg):
         assert "#123456" in _card_outlines(item)
         item._on_enter()
         assert "#123456" in _card_outlines(item)
+    finally:
+        win.destroy()
+
+
+# ── Row heights without building the row (#122) ──
+
+
+@pytest.mark.parametrize("shadow", [False, True])
+@pytest.mark.parametrize("width", [220, 340, 520])
+def test_row_heights_match_the_built_row(root, cfg, width, shadow):
+    cfg = _with_shadow(cfg) if shadow else cfg
+    win = tk.Toplevel(root)
+    try:
+        win.geometry(f"{width}x600+0+0")
+        canvas = tk.Canvas(win, highlightthickness=0, bd=0)
+        canvas.pack(fill="both", expand=True)
+        inner = tk.Frame(canvas)
+        canvas.create_window((0, 0), window=inner, anchor="nw", width=width)
+        heights = RowHeights(win, cfg)
+        cases = [(text, done) for text in ("Short", LONG_TEXT, "x" * 90) for done in (False, True)]
+        items = [
+            TaskItem(inner, cfg, task_id=str(i), text=text, completed=done)
+            for i, (text, done) in enumerate(cases)
+        ]
+        for item in items:
+            item.pack(fill="x")
+        win.update()
+
+        for item, (text, done) in zip(items, cases, strict=True):
+            assert heights.card_height(text, done, width) == item.winfo_height(), (text, done)
     finally:
         win.destroy()

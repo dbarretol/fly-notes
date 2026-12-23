@@ -3,32 +3,46 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from ..config import AppConfig
-from .task_item import BoolValue, TaskItem
+from .link import LinkLabel
+from .task_item import BoolValue, RowHeights, TaskItem
 
 # Options of one ``pack()`` call.
 PackOptions = dict[str, Any]
 
+# Rows are laid out this far above and below the view, as a share of its height,
+# so scrolling a little shows rows that are already there.
+_BUFFER_SHARE = 0.5
+# Height of the strip at the bottom that says more tasks are below.
+_MORE_BELOW_HINT_PX = 3
+# Windows reports one notch of the mouse wheel as a delta of 120.
+_WHEEL_DELTA = 120
+
 
 class LazyRow:
-    """A task whose row has not been built yet: just enough to sort and count it.
+    """A task whose row has not been built yet: enough to sort, count and measure it.
 
-    ``create`` builds the real ``TaskItem`` the first time the row is shown.
+    ``create`` builds the real ``TaskItem`` the first time the row comes near the view.
     """
 
-    __slots__ = ("completed_var", "create", "task_id")
+    __slots__ = ("completed_var", "create", "task_id", "task_text")
 
-    def __init__(self, task_id: str, completed: bool, create: Callable[[], TaskItem]) -> None:
+    def __init__(
+        self, task_id: str, completed: bool, create: Callable[[], TaskItem], text: str = ""
+    ) -> None:
         self.task_id = task_id
         self.completed_var = BoolValue(completed)
         self.create = create
+        self.task_text = text
 
 
 # One entry of the list: a built row or one still waiting to be shown.
 Row = TaskItem | LazyRow
+# One entry of the layout: a row, or a header, separator, link or spacer.
+Entry = Row | tk.Widget
 
 
 class TaskListView(tk.Frame):
@@ -48,6 +62,14 @@ class TaskListView(tk.Frame):
         self._rows: list[Row] = []
         # Rows revealed past max_visible_tasks with "Show N more" (whole pages).
         self._extra_visible = 0
+        # Only the rows near the view are packed; spacers stand in for the others (#122).
+        self._row_heights = RowHeights(self, cfg)
+        self._fillers: list[tk.Frame] = []
+        # Top and height of each shown row in the inner frame, from the last layout.
+        self._row_spans: dict[str, tuple[int, int]] = {}
+        self._window_job: str | None = None
+        # The last view the scrollbar was told about: an unchanged one needs no new layout.
+        self._last_view: tuple[float, float] | None = None
 
         # Scrollbar
         self._scrollbar = tk.Scrollbar(
@@ -94,7 +116,7 @@ class TaskListView(tk.Frame):
         self._bottom_shadow = tk.Frame(
             self,
             bg=self._cfg.colors.separator_color,
-            height=3,
+            height=_MORE_BELOW_HINT_PX,
             bd=0,
             highlightthickness=0,
         )
@@ -140,6 +162,9 @@ class TaskListView(tk.Frame):
         # scroll region follows the inner frame's size instead of only repack().
         self._inner.bind("<Configure>", self._on_inner_configure)
 
+        # A taller or narrower view needs other rows laid out.
+        self._canvas.bind("<Configure>", lambda _e: self._schedule_window())
+
         # Mousewheel on canvas & inner frame
         for w in (self._canvas, self._inner):
             w.bind("<MouseWheel>", self._on_mousewheel)
@@ -152,11 +177,6 @@ class TaskListView(tk.Frame):
     def task_widgets(self) -> list[TaskItem]:
         """The rows built so far, in insertion order (rows never shown are not built)."""
         return [r for r in self._rows if isinstance(r, TaskItem)]
-
-    @property
-    def row_count(self) -> int:
-        """How many tasks the list holds, built or not."""
-        return len(self._rows)
 
     def visual_order(self) -> list[Row]:
         """Return rows in the order they are rendered (hidden ones included, last).
@@ -181,19 +201,50 @@ class TaskListView(tk.Frame):
         position = {task_id: i for i, task_id in enumerate(task_ids)}
         self._rows.sort(key=lambda r: position.get(r.task_id, len(position)))
 
+    def shown_order(self) -> list[Row]:
+        """Rows inside the cap, top to bottom, whether laid out yet or not.
+
+        Keyboard navigation walks this order, so it reaches rows far from the view.
+        """
+        visual = self.visual_order()
+        return visual[: self._cfg.settings.max_visible_tasks + self._extra_visible]
+
     def packed_order(self) -> list[TaskItem]:
-        """Widgets currently rendered (not hidden by the cap), top to bottom."""
+        """Rows laid out right now (the ones near the view), top to bottom."""
         return [r for r in self.visual_order() if isinstance(r, TaskItem) and r.winfo_manager()]
 
-    def ensure_visible(self, widget: TaskItem) -> None:
-        """Scroll just enough for *widget* to be fully inside the viewport."""
+    def ensure_visible(self, row: Row) -> TaskItem | None:
+        """Scroll just enough for *row* to be fully inside the view, and return its widget.
+
+        A row far from the view is not laid out (or not built) yet: the view
+        first jumps to where the layout puts it, which lays it out.
+        """
+        current = self._row_by_id(row.task_id)
+        if current is None:
+            return None
+        if not (isinstance(current, TaskItem) and current.winfo_manager()):
+            span = self._row_spans.get(current.task_id)
+            if span is None:
+                return None
+            self._scroll_into_view(*span)
+            self._refresh_window()
+            current = self._row_by_id(row.task_id)
+            if not isinstance(current, TaskItem):
+                return None
+        self._inner.update_idletasks()
+        self._scroll_into_view(current.winfo_y(), current.winfo_height())
+        # The view moved: lay out the rows around it before the next frame is drawn.
+        self._refresh_window()
+        return current
+
+    def _scroll_into_view(self, top: int, height: int) -> None:
+        """Scroll just enough for the span *top*..*top + height* of the inner frame to show."""
         self._inner.update_idletasks()
         total = self._inner.winfo_height()
         view_h = self._canvas.winfo_height()
         if total <= 0 or view_h <= 1:
             return
-        top = widget.winfo_y()
-        bottom = top + widget.winfo_height()
+        bottom = top + height
         view_top = int(self._canvas.canvasy(0))
         # Tk rounds the view origin to the nearest yscrollincrement, so aim at a
         # multiple of it: down when scrolling up, up when scrolling down.
@@ -203,15 +254,18 @@ class TaskListView(tk.Frame):
         elif bottom > view_top + view_h:
             self._canvas.yview_moveto(-(-(bottom - view_h) // step) * step / total)
 
+    def _row_by_id(self, task_id: str) -> Row | None:
+        return next((r for r in self._rows if r.task_id == task_id), None)
+
     @property
     def inner_frame(self) -> tk.Frame:
         return self._inner
 
     def add_widget(self, widget: TaskItem, index: int | None = None) -> None:
-        """Add *widget* at *index* of the insertion order (the end by default).
+        """Add the built *widget* at *index* of the insertion order (the end by default).
 
-        The insertion order mirrors the TaskManager's list, so a restored task
-        is inserted at its model index.
+        The app adds every row with ``add_lazy``; tests use this to add rows
+        they built themselves.
         """
         self._insert_row(widget, index)
         widget.bind_scroll(self._on_mousewheel)
@@ -222,13 +276,14 @@ class TaskListView(tk.Frame):
         completed: bool,
         create: Callable[[], TaskItem],
         index: int | None = None,
+        text: str = "",
     ) -> None:
-        """Add a task whose row is built by *create* only when it is first shown.
+        """Add a task whose row is built by *create* only when it first comes near the view.
 
-        Rows past ``max_visible_tasks`` are never built until "Show N more"
-        reveals them, so a long list starts without creating every row.
+        A long list starts by building the rows that fit in the window; *text*
+        gives the height of the others until they are built.
         """
-        self._insert_row(LazyRow(task_id, completed, create), index)
+        self._insert_row(LazyRow(task_id, completed, create, text), index)
 
     def _insert_row(self, row: Row, index: int | None) -> None:
         if index is None:
@@ -243,12 +298,18 @@ class TaskListView(tk.Frame):
 
     def remove_task(self, task_id: str) -> None:
         """Remove a task's row, built or not."""
+        self.remove_tasks([task_id])
+
+    def remove_tasks(self, task_ids: Iterable[str]) -> None:
+        """Remove the rows of *task_ids*, built or not, in one pass over the list."""
+        doomed = set(task_ids)
+        kept: list[Row] = []
         for row in self._rows:
-            if row.task_id == task_id:
-                self._rows.remove(row)
-                if isinstance(row, TaskItem):
-                    row.destroy()
-                return
+            if row.task_id not in doomed:
+                kept.append(row)
+            elif isinstance(row, TaskItem):
+                row.destroy()
+        self._rows = kept
 
     def repack(self) -> None:
         """Bring the rendered rows in line with the task order, grouping and cap.
@@ -257,8 +318,7 @@ class TaskListView(tk.Frame):
         that are missing or out of place are packed, so a swap while dragging
         moves one row instead of re-laying out the whole list.
         """
-        self._apply_layout(self._layout())
-        self._update_scroll_region()
+        self._refresh_window()
 
     def update_canvas_width(self, width: int) -> None:
         """Resize the rows to *width*.
@@ -266,15 +326,36 @@ class TaskListView(tk.Frame):
         Called on every motion event while the window is being resized, so it
         doesn't flush the layout: Tk lays out a burst of events once, and the
         inner frame's ``<Configure>`` updates the scroll region afterwards.
+        The spacers of the rows not laid out get their new height once, at idle.
         """
         self._canvas.itemconfigure(self._canvas_win_id, width=width)
+        self._schedule_window()
 
-    # ── Private helpers ──────────────────────
+    def destroy(self) -> None:
+        # A layout still waiting for idle would run on destroyed widgets.
+        if self._window_job is not None:
+            self.after_cancel(self._window_job)
+            self._window_job = None
+        super().destroy()
+
+    def _schedule_window(self) -> None:
+        """Lay out the rows around the view again once Tk is idle (after a scroll or resize)."""
+        if self._window_job is None:
+            self._window_job = self.after_idle(self._refresh_window)
+
+    def _refresh_window(self) -> None:
+        if self._window_job is not None:
+            self.after_cancel(self._window_job)
+            self._window_job = None
+        self._apply_layout(self._windowed(self._layout()))
+        self._update_scroll_region()
 
     def show_more(self) -> None:
         """Reveal the next page (``max_visible_tasks`` rows) of hidden tasks."""
         self._extra_visible += self._cfg.settings.max_visible_tasks
         self.repack()
+
+    # ── Private helpers ──────────────────────
 
     def _show_more_text(self, hidden_count: int) -> str:
         page = min(hidden_count, self._cfg.settings.max_visible_tasks)
@@ -282,71 +363,46 @@ class TaskListView(tk.Frame):
             return self._cfg.string("more_hidden_paged", count=page, hidden=hidden_count)
         return self._cfg.string("more_hidden", count=page)
 
-    def _make_show_more_link(self) -> tk.Label:
+    def _make_show_more_link(self) -> LinkLabel:
         """The "Show N more" link under the list, for rows past the cap.
 
-        Deliberately not routed through _make_section_label: this is a
-        meta hint, not a structural section separator, so it keeps the
-        plain footer-sized link styling rather than the semibold
-        section-header treatment.
+        It is a hint, not a section, so it is a plain link rather than a
+        ``_make_section_label`` header.
         """
-        link = tk.Label(
+        link = LinkLabel(
             self._inner,
-            fg=self._cfg.colors.link_color,
+            self._cfg,
+            command=self.show_more,
             bg=self._cfg.colors.content_bg,
-            font=self._cfg.fonts.footer,
+            focusable=True,
             anchor="w",
-            cursor="hand2",
-            takefocus=True,
-            highlightthickness=1,
-            highlightbackground=self._cfg.colors.content_bg,
-            highlightcolor=self._cfg.colors.border_focus,
-        )
-        underline = (*self._cfg.fonts.footer[:2], "underline")
-        link.bind("<Button-1>", lambda _: self.show_more())
-        link.bind("<Return>", lambda _: self.show_more())
-        link.bind("<space>", lambda _: self.show_more())
-        link.bind("<Enter>", lambda _: link.config(fg=self._cfg.colors.link_hover, font=underline))
-        link.bind(
-            "<Leave>",
-            lambda _: link.config(fg=self._cfg.colors.link_color, font=self._cfg.fonts.footer),
         )
         link.bind("<MouseWheel>", self._on_mousewheel)
         return link
 
-    def _visible_widgets(self) -> tuple[list[TaskItem], int]:
-        """Cap the rendered rows at ``self._cfg.settings.max_visible_tasks``.
-
-        Applied to the *visual* (post-grouping) order, as one combined
-        cap across both groups, plus any pages revealed with "Show N
-        more". Builds the rows that are shown for the first time. Returns
-        the widgets to render and how many rows were left out.
-        """
-        visual = self.visual_order()
-        limit = self._cfg.settings.max_visible_tasks + self._extra_visible
-        return [self._built(r) for r in visual[:limit]], max(0, len(visual) - limit)
-
-    def _built(self, row: Row) -> TaskItem:
-        """The TaskItem for *row*, building it in place if it is still lazy."""
-        if isinstance(row, TaskItem):
-            return row
+    def _built(self, row: LazyRow, index: int) -> TaskItem:
+        """Build the TaskItem of the lazy *row*, at *index* of the insertion order."""
         widget = row.create()
         widget.completed_var.set(row.completed_var.get())
         widget.bind_scroll(self._on_mousewheel)
-        self._rows[self._rows.index(row)] = widget
+        self._rows[index] = widget
         return widget
 
-    def _layout(self) -> list[tk.Widget]:
-        """The widgets that should be packed in the inner frame, top to bottom.
+    def _layout(self) -> list[Entry]:
+        """Everything the inner frame shows, top to bottom, rows not built yet included.
 
-        Also updates the texts of the section headers and the "Show N more" link.
+        Rows past the cap (``max_visible_tasks`` across both groups, in the
+        visual order, plus the pages revealed with "Show N more") are left
+        out. Also updates the texts of the section headers and the "Show N
+        more" link.
         """
         if not self._rows:
             return [self._empty_label]
 
-        visible, hidden_count = self._visible_widgets()
-        visible_set: set[Row] = set(visible)
-        layout: list[tk.Widget] = []
+        shown = self.shown_order()
+        hidden_count = len(self._rows) - len(shown)
+        shown_ids = {id(r) for r in shown}
+        layout: list[Entry] = []
         if self._cfg.settings.group_completed:
             pending = [r for r in self._rows if not r.completed_var.get()]
             completed = [r for r in self._rows if r.completed_var.get()]
@@ -356,7 +412,7 @@ class TaskListView(tk.Frame):
                     self._cfg.string("section_pending", count=len(pending)).upper(),
                 )
                 layout.append(self._pending_header)
-                layout += [r for r in pending if isinstance(r, TaskItem) and r in visible_set]
+                layout += [r for r in pending if id(r) in shown_ids]
             if completed:
                 if pending:
                     layout.append(self._separator)
@@ -365,15 +421,97 @@ class TaskListView(tk.Frame):
                     self._cfg.string("section_completed", count=len(completed)).upper(),
                 )
                 layout.append(self._completed_header)
-                layout += [r for r in completed if isinstance(r, TaskItem) and r in visible_set]
+                layout += [r for r in completed if id(r) in shown_ids]
         else:
-            layout += visible
+            layout += shown
 
         if hidden_count:
             self._set_text(self._more_link, self._show_more_text(hidden_count))
             layout.append(self._more_link)
         layout.append(self._spacer)
         return layout
+
+    def _windowed(self, layout: list[Entry]) -> list[tk.Widget]:
+        """The widgets to pack for *layout*: the rows near the view, spacers for the rest.
+
+        Rows that come near the view are built. The headers, separator and
+        link are always packed: they are few and cheap.
+        """
+        view_top, view_height = self._viewport()
+        buffer = int(view_height * _BUFFER_SHARE)
+        low, high = view_top - buffer, view_top + view_height + buffer
+        row_width = self._row_width()
+        row_pady = 2 * self._cfg.spacing.xs
+
+        widgets: list[tk.Widget] = []
+        spans: dict[str, tuple[int, int]] = {}
+        fillers = iter(self._fillers)
+        gap = 0  # Height of the rows skipped since the last packed widget.
+        positions: dict[int, int] = {}  # Where each row sits in self._rows, if one is built.
+
+        def close_gap() -> None:
+            nonlocal gap
+            if gap:
+                widgets.append(self._filler(next(fillers, None), gap))
+                gap = 0
+
+        y = 0
+        for entry in layout:
+            if not isinstance(entry, (TaskItem, LazyRow)):
+                close_gap()
+                widgets.append(entry)
+                y += self._widget_height(entry)
+                continue
+            height = row_pady + self._row_heights.card_height(
+                entry.task_text, entry.completed_var.get(), row_width
+            )
+            spans[entry.task_id] = (y, height)
+            if y + height > low and y < high:
+                close_gap()
+                if isinstance(entry, LazyRow):
+                    if not positions:
+                        positions = {id(r): i for i, r in enumerate(self._rows)}
+                    entry = self._built(entry, positions[id(entry)])
+                widgets.append(entry)
+            else:
+                gap += height
+            y += height
+        close_gap()
+        self._row_spans = spans
+        return widgets
+
+    def _filler(self, filler: tk.Frame | None, height: int) -> tk.Frame:
+        """A spacer *height* tall standing in for rows not laid out: *filler*, or a new one."""
+        if filler is None:
+            filler = tk.Frame(self._inner, bg=self._cfg.colors.content_bg, bd=0, height=height)
+            filler.bind("<MouseWheel>", self._on_mousewheel)
+            self._fillers.append(filler)
+            self._pack_opts[filler] = {"fill": "x"}
+        elif int(filler.cget("height")) != height:
+            filler.config(height=height)
+        return filler
+
+    def _viewport(self) -> tuple[int, int]:
+        """Top and height of the view, in inner-frame pixels.
+
+        Before the window is shown the canvas is 1 px tall, so the default
+        window height stands in for it.
+        """
+        height = self._canvas.winfo_height()
+        if height <= 1:
+            height = self._cfg.settings.default_height
+        return int(self._canvas.canvasy(0)), height
+
+    def _row_width(self) -> int:
+        """Width of a row: the inner frame's width less the rows' side padding."""
+        inner_width = int(float(self._canvas.itemcget(self._canvas_win_id, "width")))
+        return inner_width - 2 * self._cfg.spacing.md
+
+    def _widget_height(self, widget: tk.Widget) -> int:
+        """Height a header, separator, link or spacer takes, with its padding."""
+        pady = self._pack_opts.get(widget, {}).get("pady", 0)
+        top, bottom = pady if isinstance(pady, tuple) else (pady, pady)
+        return widget.winfo_reqheight() + top + bottom
 
     def _apply_layout(self, layout: list[tk.Widget]) -> None:
         """Pack *layout* in order, touching only what differs from the current packing."""
@@ -417,17 +555,16 @@ class TaskListView(tk.Frame):
         )
 
     def _update_scroll_region(self) -> None:
-        self._inner.update_idletasks()
         bbox = self._canvas.bbox("all")
         if bbox:
-            self._canvas.config(scrollregion=bbox)
+            region = " ".join(map(str, bbox))
+            # Setting the same region again still makes the canvas report its view.
+            if self._canvas.cget("scrollregion") != region:
+                self._canvas.config(scrollregion=bbox)
         self._sync_scroll_increment()
 
     def _on_inner_configure(self, event: tk.Event | None = None) -> None:
-        bbox = self._canvas.bbox("all")
-        if bbox:
-            self._canvas.config(scrollregion=bbox)
-        self._sync_scroll_increment()
+        self._update_scroll_region()
 
     def _sync_scroll_increment(self) -> None:
         """Scroll in steps of one single-line task row.
@@ -448,6 +585,14 @@ class TaskListView(tk.Frame):
     def _scrollbar_set(self, first: float | str, last: float | str) -> None:
         self._scrollbar.set(first, last)
         first_f, last_f = float(first), float(last)
+        if (first_f, last_f) != self._last_view:
+            # The view moved or the list changed size: other rows may now be near the view.
+            self._last_view = (first_f, last_f)
+            self._schedule_window()
+        if self._canvas.winfo_height() <= 1:
+            # Not laid out yet: every list looks too long for a 1 px view. The canvas
+            # reports its view again once it has its real height.
+            return
         needs_scroll = not (first_f <= 0.0 and last_f >= 1.0)
         if needs_scroll and not self._scrollbar_visible:
             self._scrollbar.pack(side="right", fill="y")
@@ -470,9 +615,5 @@ class TaskListView(tk.Frame):
         elif event.num == 5:
             delta = 1
         else:
-            delta = int(-1 * (event.delta / 120))
+            delta = int(-1 * (event.delta / _WHEEL_DELTA))
         self._canvas.yview_scroll(delta, "units")
-
-
-# ─────────────────────────────────────────────
-# Main application controller

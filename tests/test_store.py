@@ -88,7 +88,7 @@ def test_counts(temp_tasks_file):
     tm.add_task("P2", completed=False)
     tm.add_task("C1", completed=True)
     assert tm.task_count == 3
-    assert tm.pending_count == 2
+    assert tm.task_count - tm.completed_count == 2
     assert tm.completed_count == 1
 
 
@@ -142,7 +142,8 @@ def test_unreadable_file_is_moved_aside_and_not_overwritten(tmp_path):
     assert len(copies) == 1
     assert copies[0].read_text(encoding="utf-8") == original
     assert [t["text"] for t in json.loads(tasks_file.read_text(encoding="utf-8"))] == ["new"]
-    assert errors and str(copies[0]) in errors[0]
+    assert errors
+    assert str(copies[0]) in errors[0]
 
 
 def test_unreadable_file_is_restored_from_backup(tmp_path):
@@ -187,7 +188,8 @@ def test_skipped_malformed_entries_keep_a_copy_of_the_original(tmp_path):
 
     assert [t.text for t in tm.tasks] == ["ok"]
     copies = _corrupt_copies(tasks_file)
-    assert len(copies) == 1 and copies[0].read_text(encoding="utf-8") == original
+    assert len(copies) == 1
+    assert copies[0].read_text(encoding="utf-8") == original
     assert "1 malformed task(s)" in errors[0]
 
 

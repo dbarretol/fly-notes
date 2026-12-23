@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Draw the Fly Notes icon (a yellow sticky note with a green check mark) and write
-    assets/fly_notes.ico with every size from 16 to 256 px.
+    fly_notes/assets/fly_notes.ico with every size from 16 to 256 px.
 
 .DESCRIPTION
     Each size is drawn on its own, not scaled down from the largest one, so the small
@@ -13,7 +13,7 @@
     -PreviewDir also saves each size as a PNG there.
 #>
 param(
-    [string]$OutFile = (Join-Path $PSScriptRoot "..\assets\fly_notes.ico"),
+    [string]$OutFile = (Join-Path $PSScriptRoot "..\fly_notes\assets\fly_notes.ico"),
     [string]$PreviewDir = ""
 )
 

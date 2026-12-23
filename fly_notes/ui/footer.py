@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..config import AppConfig
+from .link import LinkLabel
 
 
 class FooterBar(tk.Frame):
@@ -43,17 +44,13 @@ class FooterBar(tk.Frame):
         )
         self._badge_label.pack(side="left", padx=self._cfg.spacing.lg)
 
-        self._clear_btn = tk.Label(
+        self._clear_btn = LinkLabel(
             self,
-            text=self._cfg.string("clear_completed_zero"),
-            fg=self._cfg.colors.link_color,
+            cfg,
+            command=self._on_clear,
             bg=self._cfg.colors.footer_bg,
-            font=self._cfg.fonts.footer,
-            cursor="hand2",
+            text=self._cfg.string("clear_completed_zero"),
         )
-        self._clear_btn.bind("<Button-1>", lambda _: self._on_clear())
-        self._clear_btn.bind("<Enter>", self._on_hover)
-        self._clear_btn.bind("<Leave>", self._on_leave)
 
         # Undo notice: replaces the badge for a few seconds after a deletion.
         self._undo_frame = tk.Frame(self, bg=self._cfg.colors.footer_bg, bd=0, highlightthickness=0)
@@ -117,12 +114,3 @@ class FooterBar(tk.Frame):
             self._clear_btn.pack(side="right", padx=self._cfg.spacing.lg)
         else:
             self._clear_btn.pack_forget()
-
-    def _on_hover(self, event: tk.Event | None = None) -> None:
-        self._clear_btn.config(
-            fg=self._cfg.colors.link_hover,
-            font=(*self._cfg.fonts.footer[:2], "underline"),
-        )
-
-    def _on_leave(self, event: tk.Event | None = None) -> None:
-        self._clear_btn.config(fg=self._cfg.colors.link_color, font=self._cfg.fonts.footer)

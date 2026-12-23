@@ -37,7 +37,7 @@ def test_tk_geometry_round_trip(text, expected):
 
 
 def test_from_tk_rejects_garbage():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Not a Tk geometry"):
         WindowGeometry.from_tk("320x480")
 
 

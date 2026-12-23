@@ -1,13 +1,15 @@
 """Top-level controller: builds the window and wires the task store to the widgets.
 
-* Placeholder entry, empty state, progress badge
-* Keyboard shortcuts, mousewheel scroll
-* Confirmation dialogs, hover-reveal delete
-* Grouped task list (pending / completed)
+It owns what spans several widgets: keyboard shortcuts and navigation, adding,
+deleting (with its confirmation), reordering and undo, always-on-top and the
+inactive fade, the single-instance activation poll, and saving the window
+geometry on close. The widgets themselves live in ``header``, ``entry``,
+``task_list``, ``task_item`` and ``footer``.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import tkinter as tk
 from collections.abc import Callable
@@ -33,13 +35,26 @@ from ..platform.window_state import (
 from .entry import TaskEntryBar
 from .footer import FooterBar
 from .header import HeaderBar
-from .task_item import TaskItem
+from .task_item import RowCallbacks, TaskItem
 from .task_list import Row, TaskListView
 
 logger = logging.getLogger(__name__)
 
 # How often the running instance checks whether a second launch asked it to show.
 _ACTIVATION_POLL_MS = 300
+# Problems listed in the config dialog; the rest are counted (all of them are in the log).
+_MAX_CONFIG_PROBLEMS_SHOWN = 8
+
+
+def config_problems_message(problems: list[str]) -> str:
+    """The dialog text for values in ``config.json`` that were not used."""
+    shown = problems[:_MAX_CONFIG_PROBLEMS_SHOWN]
+    lines = [f"• {problem}" for problem in shown]
+    if len(problems) > len(shown):
+        lines.append(f"…and {len(problems) - len(shown)} more.")
+    return "Some of config.json could not be used, so the defaults apply there:\n\n" + "\n".join(
+        lines
+    )
 
 
 class TkScheduler:
@@ -52,10 +67,9 @@ class TkScheduler:
         return self._widget.after(delay_ms, callback)
 
     def cancel(self, handle: object) -> None:
-        try:
+        # The window may already be gone (e.g. the atexit flush after closing).
+        with contextlib.suppress(tk.TclError):
             self._widget.after_cancel(str(handle))
-        except tk.TclError:
-            pass  # The window is already gone (e.g. the atexit flush after closing).
 
 
 class FlyNotesApp:
@@ -77,6 +91,17 @@ class FlyNotesApp:
         self.root.attributes("-alpha", self._cfg.transparency.active)
         self._fade_after_id: str | None = None
         self._activation_after_id: str | None = None
+        # What every task row reports back to the app.
+        self._row_callbacks = RowCallbacks(
+            on_status_change=self._toggle_task,
+            on_delete=self._delete_task,
+            on_drag_start=self._start_reorder,
+            on_drag_do=self._do_reorder,
+            on_drag_stop=self._stop_reorder,
+            on_text_change=self._change_task_text,
+            on_navigate=self._navigate_from,
+            on_move=self._move_task,
+        )
 
         # Data
         self.manager = TaskManager(
@@ -297,7 +322,11 @@ class FlyNotesApp:
     def _add_task_row(self, task: Task, index: int | None = None) -> None:
         """Add *task* to the list; its row is built when it is first shown."""
         self._task_list.add_lazy(
-            task.id, task.completed, lambda: self._build_task_widget(task.id), index=index
+            task.id,
+            task.completed,
+            lambda: self._build_task_widget(task.id),
+            index=index,
+            text=task.text,
         )
 
     def _build_task_widget(self, task_id: str) -> TaskItem:
@@ -310,14 +339,7 @@ class FlyNotesApp:
             task_id=task.id,
             text=task.text,
             completed=task.completed,
-            on_status_change=self._toggle_task,
-            on_delete=self._delete_task,
-            on_drag_start=self._start_reorder,
-            on_drag_do=self._do_reorder,
-            on_drag_stop=self._stop_reorder,
-            on_text_change=self._change_task_text,
-            on_navigate=self._navigate_from,
-            on_move=self._move_task,
+            callbacks=self._row_callbacks,
         )
 
     def _delete_task(self, item: TaskItem) -> None:
@@ -343,8 +365,8 @@ class FlyNotesApp:
 
     # ── Keyboard navigation ──────────────────
 
-    def _neighbour(self, item: TaskItem) -> TaskItem | None:
-        rows = self._task_list.packed_order()
+    def _neighbour(self, item: TaskItem) -> Row | None:
+        rows = self._task_list.shown_order()
         if item not in rows:
             return None
         i = rows.index(item)
@@ -352,12 +374,14 @@ class FlyNotesApp:
             return rows[i + 1]
         return rows[i - 1] if i > 0 else None
 
-    def _focus_task(self, item: TaskItem) -> None:
-        item.focus_row()
-        self._task_list.ensure_visible(item)
+    def _focus_task(self, row: Row) -> None:
+        """Scroll *row* into view (building it if needed) and give it keyboard focus."""
+        widget = self._task_list.ensure_visible(row)
+        if widget is not None:
+            widget.focus_row()
 
     def _focus_first_task(self) -> str | None:
-        rows = self._task_list.packed_order()
+        rows = self._task_list.shown_order()
         if not rows:
             return None
         self._focus_task(rows[0])
@@ -365,7 +389,7 @@ class FlyNotesApp:
 
     def _navigate_from(self, item: TaskItem, delta: int) -> None:
         """Up/Down on a row: focus the adjacent row; Up from the first goes to the entry."""
-        rows = self._task_list.packed_order()
+        rows = self._task_list.shown_order()
         if item not in rows:
             return
         target = rows.index(item) + delta
@@ -429,8 +453,7 @@ class FlyNotesApp:
         count = self.manager.clear_completed()
         if count == 0:
             return
-        for task_id in done:
-            self._task_list.remove_task(task_id)
+        self._task_list.remove_tasks(done)
         self._refresh_ui()
         self._footer.show_undo(self._cfg.string("undo_cleared", count=count))
 
@@ -498,6 +521,11 @@ class FlyNotesApp:
 
     def _on_window_resize(self, new_width: int) -> None:
         self._task_list.update_canvas_width(new_width)
+
+    def report_config_problems(self, problems: list[str]) -> None:
+        """Tell the user which values in ``config.json`` were not used, if any (#115)."""
+        if problems:
+            self._show_error_later(config_problems_message(problems))
 
     def _show_error_later(self, message: str) -> None:
         """Show an error dialog once the event loop is idle.

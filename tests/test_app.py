@@ -15,7 +15,7 @@ import pytest
 from fly_notes.model.store import TaskManager
 from fly_notes.platform.window_state import Rect, WindowGeometry
 from fly_notes.ui import app as fly_notes_app
-from fly_notes.ui.app import FlyNotesApp, TkScheduler
+from fly_notes.ui.app import FlyNotesApp, TkScheduler, config_problems_message
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView
 
@@ -361,7 +361,8 @@ def _topmost(win):
 def test_pin_button_toggles_always_on_top(app_window, tmp_path, monkeypatch, cfg):
     app = FlyNotesApp(app_window, cfg)
     try:
-        assert app.always_on_top and _topmost(app_window)
+        assert app.always_on_top
+        assert _topmost(app_window)
         assert app._header.pin_text == cfg.string("btn_pin_on")
 
         app._header._pin_btn.invoke()
@@ -371,7 +372,8 @@ def test_pin_button_toggles_always_on_top(app_window, tmp_path, monkeypatch, cfg
         assert app._header.pin_text == cfg.string("btn_pin_off")
 
         app.toggle_always_on_top()  # what Ctrl+T calls
-        assert app.always_on_top and _topmost(app_window)
+        assert app.always_on_top
+        assert _topmost(app_window)
         assert app_window.bind(cfg.shortcuts.toggle_always_on_top)
     finally:
         app._on_close()
@@ -409,7 +411,8 @@ def test_always_on_top_default_comes_from_config(app_window, tmp_path, monkeypat
     cfg = cfg.with_settings(always_on_top=False)
     app = FlyNotesApp(app_window, cfg)
     try:
-        assert not app.always_on_top and not _topmost(app_window)
+        assert not app.always_on_top
+        assert not _topmost(app_window)
     finally:
         app._on_close()
 
@@ -687,18 +690,18 @@ MANY_TASKS = [{"id": str(i), "text": f"T{i}", "completed": i % 2 == 1} for i in 
 
 def test_startup_builds_only_the_rows_it_shows(app_window, cfg):
     app = _app_with_tasks(app_window, cfg.with_settings(max_visible_tasks=3), MANY_TASKS)
-    assert app._task_list.row_count == 10
+    assert len(app._task_list.visual_order()) == 10
     assert [w.task_id for w in app._task_list.task_widgets] == ["0", "2", "4"]
 
 
 def test_clear_completed_also_removes_rows_never_built(app_window, cfg):
     app = _app_with_tasks(app_window, cfg.with_settings(max_visible_tasks=3), MANY_TASKS)
     app._clear_completed()
-    assert app._task_list.row_count == 5
+    assert len(app._task_list.visual_order()) == 5
     assert all(not r.completed_var.get() for r in app._task_list.visual_order())
 
     app._undo()
-    assert app._task_list.row_count == 10
+    assert len(app._task_list.visual_order()) == 10
     assert [r.task_id for r in app._task_list.visual_order()] == [
         str(i) for i in (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
     ]
@@ -719,3 +722,163 @@ def test_window_has_a_thin_border_in_window_border(app_window, cfg):
     FlyNotesApp(app_window, cfg)
     assert int(app_window.cget("highlightthickness")) == 1
     assert app_window.cget("highlightbackground") == cfg.colors.window_border
+
+
+# -- Config problems (#115) --
+
+
+def test_config_problems_message_lists_each_problem():
+    message = config_problems_message(["spacing.md: bad", "fonts.body: bad"])
+    assert "config.json" in message
+    assert "• spacing.md: bad\n• fonts.body: bad" in message
+
+
+def test_config_problems_message_counts_the_ones_it_leaves_out():
+    message = config_problems_message([f"problem {i}" for i in range(11)])
+    assert "• problem 7" in message
+    assert "problem 8" not in message
+    assert message.endswith("…and 3 more.")
+
+
+def test_report_config_problems_shows_a_dialog_only_when_there_are_problems():
+    shown = []
+    fake = types.SimpleNamespace(_show_error_later=shown.append)
+    FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), [])
+    FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), ["colors.header_bg: bad"])
+    assert len(shown) == 1
+    assert "colors.header_bg: bad" in shown[0]
+
+
+def test_keyboard_navigation_reaches_tasks_that_are_not_built_yet(app_window, cfg, monkeypatch):
+    tasks = [
+        {
+            "id": f"t{i}",
+            "text": f"Task {i}",
+            "completed": False,
+            "created_at": "2026-01-01T00:00:00",
+        }
+        for i in range(80)
+    ]
+    app = _app_with_tasks(app_window, cfg, tasks)
+    try:
+        built = {w.task_id for w in app._task_list.task_widgets}
+        assert "t79" not in built
+        focused = []
+        monkeypatch.setattr(app, "_focus_task", focused.append)
+
+        last_built = app._task_list.packed_order()[-1]
+        app._navigate_from(last_built, 1)
+        next_id = f"t{int(last_built.task_id[1:]) + 1}"
+        assert [r.task_id for r in focused] == [next_id]
+
+        monkeypatch.undo()
+        # Scrolling needs a window that is shown.
+        app_window.deiconify()
+        app_window.update()
+        target = app._task_list.shown_order()[79]
+        app._focus_task(target)
+        assert "t79" in {w.task_id for w in app._task_list.packed_order()}
+    finally:
+        app._on_close()
+
+
+# ── Paths the other tests don't reach (#95) ──
+
+
+def _drag_event(y_root):
+    return cast(tk.Event, types.SimpleNamespace(y_root=y_root))
+
+
+def test_dragging_does_nothing_without_a_drag_start_or_below_the_threshold(app_window, cfg):
+    app = _app_with_tasks(app_window, cfg, SAMPLE_TASKS)
+    try:
+        before = [t.id for t in app.manager.tasks]
+        row = _row(app, "c")
+        app._do_reorder(row, _drag_event(-1000))  # no drag started
+        app._start_reorder(row, _drag_event(500))
+        app._do_reorder(row, _drag_event(500 - cfg.settings.drag_threshold + 1))
+        assert [t.id for t in app.manager.tasks] == before
+
+        app._do_reorder(row, _drag_event(500 - cfg.settings.drag_threshold - 1))
+        assert [t.id for t in app.manager.tasks] == ["c", "a", "b", "d"]
+        app._stop_reorder(row, _drag_event(0))
+        assert app._dragging_item is None
+    finally:
+        app._on_close()
+
+
+def test_reorder_refuses_a_task_the_model_does_not_know(app_window, cfg):
+    app = _app_with_tasks(app_window, cfg, SAMPLE_TASKS)
+    try:
+        row = _row(app, "a")
+        stranger = TaskItem(app._task_list.inner_frame, cfg, task_id="nope", text="?")
+        try:
+            assert app._reorder(row, stranger) is False
+        finally:
+            stranger.destroy()
+        assert [t.id for t in app.manager.tasks] == ["a", "b", "c", "d"]
+    finally:
+        app._on_close()
+
+
+def test_a_declined_delete_confirmation_keeps_the_task(app_window, cfg, monkeypatch):
+    app = _app_with_tasks(app_window, cfg.with_settings(confirm_delete=True), SAMPLE_TASKS)
+    try:
+        asked = []
+        monkeypatch.setattr(
+            fly_notes_app.messagebox, "askyesno", lambda *a: asked.append(a) or False
+        )
+        app._delete_task(_row(app, "a"))
+        assert len(asked) == 1
+        assert app.manager.task_by_id("a") is not None
+        assert not app._footer.undo_visible
+    finally:
+        app._on_close()
+
+
+def test_clearing_with_nothing_completed_changes_nothing(app_window, cfg):
+    pending = [t for t in SAMPLE_TASKS if not t["completed"]]
+    app = _app_with_tasks(app_window, cfg, pending)
+    try:
+        app._clear_completed()
+        assert [t.id for t in app.manager.tasks] == ["a", "c"]
+        assert not app._footer.undo_visible
+    finally:
+        app._on_close()
+
+
+def test_adding_a_task_shows_its_row(app_window, cfg):
+    app = _app_with_tasks(app_window, cfg, [])
+    try:
+        app._add_new_task("Buy milk")
+        assert [r.task_id for r in app._task_list.visual_order()] == [app.manager.tasks[0].id]
+        assert app._task_list.task_widgets[0].task_text == "Buy milk"
+    finally:
+        app._on_close()
+
+
+def test_a_failing_activation_check_is_logged_and_polling_goes_on(app_window, cfg, caplog):
+    app = _app_with_tasks(app_window, cfg, [])
+    try:
+
+        def broken() -> bool:
+            raise RuntimeError("boom")
+
+        with caplog.at_level(logging.ERROR, logger=fly_notes_app.__name__):
+            app.listen_for_activation(broken)
+        assert "Could not handle a request to show the window" in caplog.text
+        assert app._activation_after_id is not None
+    finally:
+        app._on_close()
+
+
+def test_a_failure_saving_the_pin_setting_is_logged(app_window, cfg, monkeypatch, caplog):
+    app = _app_with_tasks(app_window, cfg, [])
+
+    def fail(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fly_notes_app, "save_always_on_top", fail)
+    with caplog.at_level(logging.ERROR, logger=fly_notes_app.__name__):
+        app._on_close()
+    assert "Could not save the always-on-top setting" in caplog.text

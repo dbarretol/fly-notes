@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
+from dataclasses import dataclass
 
+from ..colors import blend_alpha_hex, is_transparent_hex
 from ..config import AppConfig
 from .checkbox import CustomCheckbox
 from .drawing import (
     RoundedRect,
-    blend_alpha_hex,
     draw_rounded_rect,
     move_rounded_rect,
     recolor_rounded_rect,
@@ -25,6 +26,37 @@ from .drawing import (
 
 # Never wrap narrower than this, so a tiny window doesn't stack one word per line.
 _MIN_WRAP_WIDTH = 60
+# Room the drop shadow takes along the bottom and right edges of a card.
+_SHADOW_PX = 2
+
+
+def shadow_px(cfg: AppConfig) -> int:
+    """How far the card's shadow sticks out; a fully transparent one gets no room."""
+    return 0 if is_transparent_hex(cfg.colors.shadow_color) else _SHADOW_PX
+
+
+def label_wrap_width(
+    cfg: AppConfig, content_width: int, check_width: int, button_width: int
+) -> int:
+    """Width the task text wraps at, inside a content frame *content_width* wide.
+
+    Room for the delete button is always reserved, so revealing it on hover
+    never re-wraps the text.
+    """
+    reserved = (
+        2 * cfg.settings.item_padding_x
+        + check_width
+        + cfg.spacing.md
+        + button_width
+        + cfg.spacing.sm
+    )
+    return max(_MIN_WRAP_WIDTH, content_width - reserved)
+
+
+def card_height(cfg: AppConfig, label_height: int, check_height: int) -> int:
+    """Height of a row's card around a label *label_height* tall."""
+    content = max(label_height, check_height) + 2 * cfg.settings.item_padding_y
+    return content + 2 * cfg.settings.border_radius + shadow_px(cfg)
 
 
 class BoolValue:
@@ -46,6 +78,29 @@ class BoolValue:
         self._value = bool(value)
 
 
+@dataclass(frozen=True, slots=True)
+class RowCallbacks:
+    """What a task row reports to its owner. Every callback is optional.
+
+    The app builds one and shares it with every row, instead of passing eight
+    callbacks to each ``TaskItem``.
+    """
+
+    on_status_change: Callable[[TaskItem], None] | None = None
+    on_delete: Callable[[TaskItem], None] | None = None
+    on_drag_start: Callable[[TaskItem, tk.Event], None] | None = None
+    on_drag_do: Callable[[TaskItem, tk.Event], None] | None = None
+    on_drag_stop: Callable[[TaskItem, tk.Event], None] | None = None
+    # Returns the text that was stored, or None to keep the old text.
+    on_text_change: Callable[[TaskItem, str], str | None] | None = None
+    # Up/Down (-1/+1) to the adjacent row, and Alt+Up/Down to move the task.
+    on_navigate: Callable[[TaskItem, int], None] | None = None
+    on_move: Callable[[TaskItem, int], None] | None = None
+
+
+_NO_CALLBACKS = RowCallbacks()
+
+
 class TaskItem(tk.Frame):
     """One task row: custom checkbox │ label │ delete button.
 
@@ -60,14 +115,7 @@ class TaskItem(tk.Frame):
         task_id: str,
         text: str,
         completed: bool = False,
-        on_status_change: Callable[[TaskItem], None] | None = None,
-        on_delete: Callable[[TaskItem], None] | None = None,
-        on_drag_start: Callable[[TaskItem, tk.Event], None] | None = None,
-        on_drag_do: Callable[[TaskItem, tk.Event], None] | None = None,
-        on_drag_stop: Callable[[TaskItem, tk.Event], None] | None = None,
-        on_text_change: Callable[[TaskItem, str], str | None] | None = None,
-        on_navigate: Callable[[TaskItem, int], None] | None = None,
-        on_move: Callable[[TaskItem, int], None] | None = None,
+        callbacks: RowCallbacks = _NO_CALLBACKS,
         **kwargs,
     ) -> None:
         self._cfg = cfg
@@ -81,17 +129,10 @@ class TaskItem(tk.Frame):
 
         # Identity
         self.task_id: str = task_id
-        self.task_text: str = text  # Renamed to avoid shadowing tk internals
+        self.task_text: str = text
 
         # Callbacks
-        self._on_status_change = on_status_change
-        self._on_delete = on_delete
-        self._on_drag_start = on_drag_start
-        self._on_drag_do = on_drag_do
-        self._on_drag_stop = on_drag_stop
-        self._on_text_change = on_text_change
-        self._on_navigate = on_navigate
-        self._on_move = on_move
+        self._callbacks = callbacks
 
         # State
         self.completed_var = BoolValue(completed)
@@ -103,7 +144,8 @@ class TaskItem(tk.Frame):
             self._cfg.colors.item_bg_completed if completed else self._cfg.colors.item_bg
         )
         self._radius = self._cfg.settings.border_radius
-        self._shadow_px = 2
+        # A fully transparent shadow (both presets) is neither drawn nor given room.
+        self._shadow_px = shadow_px(self._cfg)
         # shadow_color has an alpha channel Tk can't draw: flatten it once.
         self._shadow_fill = blend_alpha_hex(
             self._cfg.colors.shadow_color, self._cfg.colors.content_bg
@@ -281,13 +323,13 @@ class TaskItem(tk.Frame):
         self._redraw_card()
 
     def _navigate(self, delta: int) -> str:
-        if self._on_navigate:
-            self._on_navigate(self, delta)
+        if self._callbacks.on_navigate:
+            self._callbacks.on_navigate(self, delta)
         return "break"
 
     def _move(self, delta: int) -> str:
-        if self._on_move:
-            self._on_move(self, delta)
+        if self._callbacks.on_move:
+            self._callbacks.on_move(self, delta)
         return "break"
 
     def _key_toggle(self, event: tk.Event | None = None) -> str:
@@ -306,6 +348,7 @@ class TaskItem(tk.Frame):
 
     @property
     def is_editing(self) -> bool:
+        """Whether the inline editor is open (read by tests; the row tracks it itself)."""
         return self._editor is not None
 
     def begin_edit(self) -> None:
@@ -341,7 +384,8 @@ class TaskItem(tk.Frame):
         if self._editor is None:
             return
         new_text = self._editor.get()
-        saved = self._on_text_change(self, new_text) if self._on_text_change else None
+        on_text_change = self._callbacks.on_text_change
+        saved = on_text_change(self, new_text) if on_text_change else None
         if saved is not None:
             self.task_text = saved
             self._label.config(text=saved)
@@ -386,7 +430,7 @@ class TaskItem(tk.Frame):
         self._is_hovered = True
         self._show_delete_btn()
         if not self.completed_var.get():
-            self._set_row_bg(self._cfg.colors.drag_highlight)
+            self.set_bg(self._cfg.colors.drag_highlight)
         self._card_canvas.config(cursor="hand2")
 
     def _on_leave(self, event: tk.Event | None = None) -> None:
@@ -469,12 +513,12 @@ class TaskItem(tk.Frame):
         new_state = self._check.checked
         self.completed_var.set(new_state)
         self._update_style()
-        if self._on_status_change:
-            self._on_status_change(self)
+        if self._callbacks.on_status_change:
+            self._callbacks.on_status_change(self)
 
     def _handle_delete(self) -> None:
-        if self._on_delete:
-            self._on_delete(self)
+        if self._callbacks.on_delete:
+            self._callbacks.on_delete(self)
 
     def _update_style(self) -> None:
         completed = self.completed_var.get()
@@ -494,30 +538,27 @@ class TaskItem(tk.Frame):
         )
 
     def _apply_base_bg(self) -> None:
-        self._set_row_bg(self._current_base_bg())
+        self.set_bg(self._current_base_bg())
 
     # ── Drag ─────────────────────────────────
 
     def _start_drag(self, event: tk.Event) -> None:
         self._is_dragging = True
-        if self._on_drag_start:
-            self._on_drag_start(self, event)
+        if self._callbacks.on_drag_start:
+            self._callbacks.on_drag_start(self, event)
 
     def _do_drag(self, event: tk.Event) -> None:
-        if self._on_drag_do:
-            self._on_drag_do(self, event)
+        if self._callbacks.on_drag_do:
+            self._callbacks.on_drag_do(self, event)
 
     def _stop_drag(self, event: tk.Event) -> None:
         self._is_dragging = False
-        if self._on_drag_stop:
-            self._on_drag_stop(self, event)
+        if self._callbacks.on_drag_stop:
+            self._callbacks.on_drag_stop(self, event)
         if not self._is_hovered:
             self._apply_base_bg()
 
     # ── Public helpers ───────────────────────
-
-    def set_bg(self, color: str) -> None:
-        self._set_row_bg(color)
 
     def reset_bg(self) -> None:
         """Restore the row's own background: completed rows keep ``item_bg_completed``."""
@@ -527,7 +568,7 @@ class TaskItem(tk.Frame):
         self._drag_active = active
         self._redraw_card()
 
-    def _set_row_bg(self, color: str) -> None:
+    def set_bg(self, color: str) -> None:
         """Propagate background colour to all child widgets in the row."""
         self._card_fill = color
         self._content.config(bg=color)
@@ -557,19 +598,13 @@ class TaskItem(tk.Frame):
             self._redraw_card()
 
     def _label_wrap_width(self, content_width: int) -> int:
-        """Width available to the label inside a content frame *content_width* wide.
-
-        Room for the delete button is always reserved, so revealing it on
-        hover never re-wraps the text.
-        """
-        reserved = (
-            2 * self._cfg.settings.item_padding_x
-            + self._check.winfo_reqwidth()
-            + self._cfg.spacing.md
-            + self._delete_btn.winfo_reqwidth()
-            + self._cfg.spacing.sm
+        """Width available to the label inside a content frame *content_width* wide."""
+        return label_wrap_width(
+            self._cfg,
+            content_width,
+            self._check.winfo_reqwidth(),
+            self._delete_btn.winfo_reqwidth(),
         )
-        return max(_MIN_WRAP_WIDTH, content_width - reserved)
 
     def _content_req_height(self) -> int:
         """Height the content frame needs, computed from its children.
@@ -589,7 +624,9 @@ class TaskItem(tk.Frame):
             return False
         self._wrap_width = wrap
         self._label.config(wraplength=wrap)
-        height = self._content_req_height() + 2 * self._radius + self._shadow_px
+        height = card_height(
+            self._cfg, self._label.winfo_reqheight(), self._check.winfo_reqheight()
+        )
         if height == int(self._card_canvas.cget("height")):
             return False
         self._card_canvas.config(height=height)
@@ -619,23 +656,24 @@ class TaskItem(tk.Frame):
 
         r = self._radius
         off = self._shadow_px
-        if self._card is None or self._shadow is None:
+        if self._card is None:
             # Shadow: a solid rounded rect offset down-right, drawn first so the
             # main card (drawn on top, inset by `off`) leaves only a thin sliver
             # visible along the bottom/right edges — a cheap drop-shadow with no
             # real alpha compositing support in Tk.
-            self._shadow = draw_rounded_rect(
-                self._card_canvas,
-                off,
-                off,
-                w,
-                h,
-                r,
-                fill=self._shadow_fill,
-                outline=self._shadow_fill,
-                width=0,
-                tags=("card",),
-            )
+            if off:
+                self._shadow = draw_rounded_rect(
+                    self._card_canvas,
+                    off,
+                    off,
+                    w,
+                    h,
+                    r,
+                    fill=self._shadow_fill,
+                    outline=self._shadow_fill,
+                    width=0,
+                    tags=("card",),
+                )
             self._card = draw_rounded_rect(
                 self._card_canvas,
                 0,
@@ -652,10 +690,57 @@ class TaskItem(tk.Frame):
             return
 
         # A resize (every row, on every motion event while the window is being
-        # resized) moves the existing fourteen items instead of recreating them.
+        # resized) moves the existing items instead of recreating them.
         if self._card_size != (w, h):
-            move_rounded_rect(self._card_canvas, self._shadow, off, off, w, h, r)
+            if self._shadow is not None:
+                move_rounded_rect(self._card_canvas, self._shadow, off, off, w, h, r)
             move_rounded_rect(self._card_canvas, self._card, 0, 0, w - off, h - off, r)
             self._card_size = (w, h)
         # Hover, focus, drag and status changes only change the colours.
         recolor_rounded_rect(self._card_canvas, self._card, self._card_fill, outline, outline_width)
+
+
+class RowHeights:
+    """The height a ``TaskItem`` takes, worked out from its text without building it.
+
+    The task list lays out only the rows near the view (#122) and stands in
+    for the others with spacers of their height. A hidden label and delete
+    button with the row's fonts give the same wrapped text height Tk gives
+    the real row, so a row that is built while scrolling doesn't move the
+    rows around it.
+    """
+
+    def __init__(self, master: tk.Misc, cfg: AppConfig) -> None:
+        self._cfg = cfg
+        # Never packed: Tk works out a label's requested size when it is configured.
+        self._label = tk.Label(master, anchor="w", justify="left")
+        button = tk.Button(
+            master,
+            text=cfg.string("btn_close"),
+            font=cfg.fonts.footer,
+            width=2,
+            bd=0,
+            relief="flat",
+        )
+        self._button_width = button.winfo_reqwidth()
+        button.destroy()
+        self._check_size = cfg.settings.checkbox_size
+        self._wrap = -1
+        self._cache: dict[tuple[str, bool], int] = {}
+
+    def card_height(self, text: str, completed: bool, row_width: int) -> int:
+        """Height of the row of *text* once laid out *row_width* pixels wide."""
+        content_width = max(1, row_width - 2 * self._cfg.settings.border_radius)
+        wrap = label_wrap_width(self._cfg, content_width, self._check_size, self._button_width)
+        if wrap != self._wrap:
+            self._wrap = wrap
+            self._cache.clear()
+            self._label.config(wraplength=wrap)
+        key = (text, completed)
+        height = self._cache.get(key)
+        if height is None:
+            font = self._cfg.fonts.body_strike if completed else self._cfg.fonts.body
+            self._label.config(text=text, font=font)
+            height = card_height(self._cfg, self._label.winfo_reqheight(), self._check_size)
+            self._cache[key] = height
+        return height

@@ -1,40 +1,30 @@
 """
 Borderless-window controller — dragging, 8-direction resizing, taskbar proxy.
 
-Handles all platform-specific quirks for a frameless, always-on-top
-Tk window that still appears in the OS taskbar.
-
-Platform support: **Windows-only by design.** The taskbar-proxy trick in
-``_create_taskbar_proxy``/``minimize_window`` exists specifically to work
-around ``overrideredirect(True)`` removing the window from the Windows
-taskbar. On macOS/Linux window managers, ``overrideredirect`` behaves
-differently (often no taskbar entry at all, or different reparenting/
-decoration rules per WM), so:
-
-- The hidden proxy ``Toplevel`` still gets created (harmless), but it does
-  not reliably restore the real window on those platforms — there may be
-  no taskbar icon to click in the first place.
-- Minimize/restore behavior is untested and unsupported outside Windows.
-
-No hard guard blocks construction on other platforms (see
-``_warn_if_unsupported_platform``) — the rest of the app (dragging,
-resizing, task list) still works, and failing hard would break local
-development/testing on non-Windows machines for no functional benefit.
-A warning is logged instead so the degraded behavior is visible rather
-than silent.
+A frameless (``overrideredirect``) window has no Windows taskbar entry, so a hidden
+proxy ``Toplevel`` stands in for it there. The app supports Windows only; elsewhere
+``_warn_if_unsupported_platform`` logs a warning and the proxy may do nothing.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
-from ..config import ICON_PATH, AppConfig
+from ..config import AppConfig
+from ..paths import APP_PATHS
 
 logger = logging.getLogger(__name__)
+
+# How long after minimizing the proxy's own <Map>/<Unmap> events are ignored: they come
+# from iconifying it ourselves, not from the user clicking the taskbar button.
+_PROXY_SETTLE_MS = 300
+
+ICON_PATH = APP_PATHS.icon_file
 
 _CURSOR_MAP = {
     "n": "sb_v_double_arrow",
@@ -214,22 +204,20 @@ class WindowController:
         """
         # Destroy old grips if re-called
         for grip in self._grip_widgets:
-            try:
+            with contextlib.suppress(tk.TclError):
                 grip.destroy()
-            except tk.TclError:
-                pass
         self._grip_widgets.clear()
 
         g = self._GRIP
         specs = [
-            ("n", dict(x=0, y=0, relwidth=1.0, height=g)),
-            ("s", dict(x=0, rely=1.0, y=-g, relwidth=1.0, height=g)),
-            ("e", dict(rely=0, relx=1.0, x=-g, width=g, relheight=1.0)),
-            ("w", dict(x=0, y=0, width=g, relheight=1.0)),
-            ("ne", dict(relx=1.0, x=-g, y=0, width=g, height=g)),
-            ("nw", dict(x=0, y=0, width=g, height=g)),
-            ("se", dict(relx=1.0, x=-g, rely=1.0, y=-g, width=g, height=g)),
-            ("sw", dict(x=0, rely=1.0, y=-g, width=g, height=g)),
+            ("n", {"x": 0, "y": 0, "relwidth": 1.0, "height": g}),
+            ("s", {"x": 0, "rely": 1.0, "y": -g, "relwidth": 1.0, "height": g}),
+            ("e", {"rely": 0, "relx": 1.0, "x": -g, "width": g, "relheight": 1.0}),
+            ("w", {"x": 0, "y": 0, "width": g, "relheight": 1.0}),
+            ("ne", {"relx": 1.0, "x": -g, "y": 0, "width": g, "height": g}),
+            ("nw", {"x": 0, "y": 0, "width": g, "height": g}),
+            ("se", {"relx": 1.0, "x": -g, "rely": 1.0, "y": -g, "width": g, "height": g}),
+            ("sw", {"x": 0, "rely": 1.0, "y": -g, "width": g, "height": g}),
         ]
 
         def add_grip(edge: str, place_kw: dict[str, Any], color: str) -> None:
@@ -247,8 +235,8 @@ class WindowController:
         if header_color and header_height > 0:
             # Overlay the header-coloured portion of the left and right grips.
             for edge, place_kw in (
-                ("w", dict(x=0, y=0, width=g, height=header_height)),
-                ("e", dict(relx=1.0, x=-g, y=0, width=g, height=header_height)),
+                ("w", {"x": 0, "y": 0, "width": g, "height": header_height}),
+                ("e", {"relx": 1.0, "x": -g, "y": 0, "width": g, "height": header_height}),
             ):
                 add_grip(edge, place_kw, header_color)
 
@@ -327,10 +315,8 @@ class WindowController:
         """Show the main window (restoring it if minimized) above other windows, focused."""
         if self._was_minimized:
             self._was_minimized = False
-            try:
+            with contextlib.suppress(tk.TclError):
                 self._proxy.withdraw()
-            except tk.TclError:
-                pass
         self.root.deiconify()
         self.root.overrideredirect(True)
         # Briefly topmost so it surfaces even when "always on top" is off.
@@ -348,7 +334,7 @@ class WindowController:
         try:
             self._proxy.deiconify()
             self._proxy.after_idle(self._proxy.iconify)
-            self._proxy.after(300, self._clear_proxy_flag)
+            self._proxy.after(_PROXY_SETTLE_MS, self._clear_proxy_flag)
         except tk.TclError:
             self._proxy_programmatic = False
 

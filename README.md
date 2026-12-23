@@ -69,7 +69,7 @@ dependencies, and ships as a single `.exe`.
 **Configurable**
 
 - A sticky-note look by default (pale yellow, flat task rows) and an optional
-  [dark theme](#dark-theme).
+  [dark theme](docs/configuration.md#dark-theme).
 - Colors, transparency, spacing, fonts, shortcuts, behavior and every UI string can be
   overridden with an optional `config.json`.
 
@@ -84,7 +84,7 @@ dependencies, and ships as a single `.exe`.
 > [!NOTE]
 > The executable is not code-signed, so Windows SmartScreen may show a warning the first time.
 > Choose **More info → Run anyway**, or run from source (option B) or
-> [build the `.exe` yourself](#building-the-exe).
+> [build the `.exe` yourself](docs/development.md#building-the-exe).
 >
 > To check that the file is the one published, compare its hash with the SHA-256 in the release
 > notes (or in `FlyNotes.exe.sha256`). PowerShell prints it in capitals; the letters are the
@@ -92,6 +92,14 @@ dependencies, and ships as a single `.exe`.
 >
 > ```powershell
 > (Get-FileHash .\FlyNotes.exe -Algorithm SHA256).Hash
+> ```
+>
+> Each release also carries a signed [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds).
+> With the [GitHub CLI](https://cli.github.com/), this checks that the file was built by this
+> repository's release workflow:
+>
+> ```powershell
+> gh attestation verify .\FlyNotes.exe -R dbarretol/fly-notes
 > ```
 
 ### Option B: run from source
@@ -103,7 +111,7 @@ installer) and, ideally, [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/dbarretol/fly-notes.git
 cd fly-notes
 uv sync
-uv run fly-notes          # or: uv run main.py
+uv run fly-notes          # or: uv run python -m fly_notes
 ```
 
 Without uv:
@@ -160,89 +168,11 @@ Tk event syntax (for example `"close": "<Control-q>"`).
 
 ## Configuration
 
-Fly Notes works out of the box. To customize it, create a `config.json` in the
-[data folder](#where-your-data-lives) containing **only the keys you want to change**.
-Everything else keeps its default.
-
-Example: a blue accent (focus ring and links) and a larger default window.
-
-```json
-{
-  "colors": {
-    "border_focus": "#1F5FAD",
-    "link_color": "#1F5FAD"
-  },
-  "settings": {
-    "default_width": 360,
-    "default_height": 520
-  }
-}
-```
-
-| Section | What it controls | Examples of keys |
-|---|---|---|
-| `colors` | Every color in the UI | `header_bg`, `content_bg`, `border_focus`, `link_color` |
-| `transparency` | Window opacity, `0.0`–`1.0` | `active` (focused, default `1.0`), `inactive` (default `0.75`) |
-| `settings` | Sizes and behavior | `theme`, `default_width`, `always_on_top`, `max_visible_tasks`, `undo_timeout_ms`, `group_completed`, `checkbox_round`, `tasks_file` |
-| `spacing` | Paddings and gaps | `sm`, `md`, `lg` |
-| `fonts` | `[family, size, style…]` per text role (Segoe UI Variable, or Segoe UI where it is not installed) | `body`, `header`, `section` |
-| `shortcuts` | Window-wide key bindings (Tk syntax) | `new_task`, `undo`, `toggle_always_on_top`, `close` |
-| `strings` | Every UI text, for rewording or translating | `entry_placeholder`, `empty_state`, `undo_action` |
-
-The full list of keys and their defaults is `DEFAULT_CONFIG` in
-[`fly_notes/config.py`](fly_notes/config.py).
-
-### Dark theme
-
-Set `settings.theme` to `"dark"` to switch every color to the dark preset (`DARK_COLORS` in
-[`fly_notes/config.py`](fly_notes/config.py)). The default is `"light"`.
-
-```json
-{
-  "settings": { "theme": "dark" }
-}
-```
-
-Colors you set in `colors` still win over the preset, so you can change a few of them:
-
-```json
-{
-  "settings": { "theme": "dark" },
-  "colors": { "border_focus": "#7FB3E8", "link_color": "#7FB3E8" }
-}
-```
-
-Both presets pass the same contrast checks. The theme is read at startup, so restart Fly Notes
-after changing it.
-
-If you give the header its own color with `header_bg`, set `text_on_header` (the title) and
-`header_icon` (the pin, minimize and close buttons) to match: by default they are dark, for the
-light header.
-
-### Card borders
-
-Task rows are flat: `item_border` has the same color as `item_bg`, so no border is drawn. Give
-`item_border` its own color to put each task in a card, and optionally a different `item_bg`
-and a larger corner radius:
-
-```json
-{
-  "colors": { "item_bg": "#FFFCE6", "item_bg_completed": "#FFFCE6", "item_border": "#EEDF94" },
-  "settings": { "border_radius": 6, "item_padding_y": 7 }
-}
-```
-
-Set `settings.checkbox_round` to `false` for square checkboxes.
-
-A mistake can't break the app:
-
-- Unknown keys are ignored, and a warning is logged.
-- An invalid value makes Fly Notes ignore the whole file and use the defaults. That includes a
-  malformed color, a size or limit of `0`, `true` where a number is expected, a font size that
-  is not a whole number, `min_width` above `default_width` (or the same for heights), an
-  unfocused opacity above the focused one, and a `theme` other than `"light"` or `"dark"`.
-- A shortcut Tk doesn't understand falls back to its default; the other settings still apply.
-- A color pair with poor contrast (below the WCAG ratio) only logs a warning.
+Fly Notes works out of the box. To change colors, transparency, sizes, fonts, shortcuts or any
+UI text, put a `config.json` with only the keys you want to change in the
+[data folder](#where-your-data-lives). A mistake in it can't break the app. All keys, the
+[dark theme](docs/configuration.md#dark-theme) and card borders are described in
+[docs/configuration.md](docs/configuration.md).
 
 ## Where your data lives
 
@@ -252,11 +182,14 @@ All files sit together in one data folder:
 - `tasks.json.bak`: the previous save.
 - `state.json`: window size, position and the always-on-top choice.
 - `config.json`: optional, your overrides.
+- `fly-notes.log`: warnings and errors, such as a value in `config.json` that was not
+  used or a save that failed. It never contains the text of your tasks. It is kept
+  under about 256 KB, with the two previous copies as `fly-notes.log.1` and `.2`.
 
 ```mermaid
 flowchart TD
     start([Fly Notes starts]) --> frozen{Running the packaged .exe?}
-    frozen -- "No (from source)" --> src["Project folder, next to main.py"]
+    frozen -- "No (from source)" --> src[".data folder in the project<br/>(ignored by git)"]
     frozen -- Yes --> portable{"config.json or tasks.json<br/>next to FlyNotes.exe?"}
     portable -- "Yes (portable mode)" --> exe["The .exe's own folder"]
     portable -- No --> appdata["%APPDATA%\FlyNotes"]
@@ -267,193 +200,26 @@ flowchart TD
 - **Custom tasks file**: `settings.tasks_file` points the tasks file elsewhere. A relative
   path is taken from the data folder, and environment variables such as `%USERPROFILE%` are
   expanded. `state.json` and the backup follow the tasks file.
+- **From source**: versions before 1.2.0 kept the data in the project folder itself. The first
+  start moves it into `.data/` and notes it in the log. A relative `settings.tasks_file` is
+  now taken from `.data/` too.
 - **Reset the window**: delete `state.json` to return to the default size, position and
   always-on-top setting.
 
 ## How it works
 
-### Architecture
-
-The package has three layers. `ui/` builds the window, `model/` holds the tasks, and
-`platform/` handles the Windows-specific parts.
-
-```mermaid
-flowchart TD
-    main["__main__.py<br/>startup: DPI, logging, single-instance check"]
-
-    subgraph ui["ui/"]
-        app["app.py<br/>FlyNotesApp"]
-        widgets["header · entry · task_list · footer"]
-        item["task_item.py · checkbox.py<br/>one task row"]
-    end
-
-    subgraph model["model/"]
-        store["store.py<br/>TaskManager: tasks, undo, saving"]
-        task["task.py<br/>Task record"]
-        reorder["reorder.py<br/>drag-and-drop decisions"]
-    end
-
-    subgraph platform["platform/"]
-        win["window_controller.py<br/>drag, resize, taskbar proxy"]
-        state["window_state.py<br/>state.json, monitor checks"]
-        single["single_instance.py<br/>one copy per tasks file"]
-    end
-
-    config["config.py<br/>defaults + config.json"]
-    paths["paths.py<br/>data folder"]
-
-    main --> single
-    main --> app
-    app --> widgets
-    widgets --> item
-    app --> store
-    store --> task
-    app --> reorder
-    app --> win
-    app --> state
-    ui --> config
-    win --> config
-    config --> paths
-```
-
-- `FlyNotesApp` owns the UI and connects it to `TaskManager`, which holds the task list.
-- `model/`, `window_state.py`, `single_instance.py` and `paths.py` don't use Tkinter, so
-  they can be tested without a window.
-
-### Saving and recovery
-
-Every change schedules a save half a second later, so a burst of edits becomes one write.
-Closing the app saves immediately. The save is scheduled with Tk's `after()`, so it runs on
-the UI thread: there are no background threads or locks.
-
-```mermaid
-flowchart LR
-    change([Any change]) --> wait["Wait 0.5 s<br/>(later changes restart the wait)"]
-    wait --> tmp["Write to a temp file<br/>and flush it to disk"]
-    tmp --> bak["Copy the current tasks.json<br/>to tasks.json.bak"]
-    bak --> swap["Atomically replace tasks.json<br/>with the temp file"]
-```
-
-On startup, a `tasks.json` that can't be read is never overwritten:
-
-```mermaid
-flowchart TD
-    load([Load tasks.json]) --> ok{Readable?}
-    ok -- Yes --> run([Start])
-    ok -- No --> aside["Move it aside as<br/>tasks.corrupt-(timestamp).json"]
-    aside --> backup{Readable tasks.json.bak?}
-    backup -- Yes --> restore["Restore the backup<br/>and say so"] --> run
-    backup -- No --> empty["Start with an empty list<br/>and say so"] --> run
-```
-
-Individual malformed tasks are skipped, and a copy of the original file is kept. If the
-unreadable file can't even be moved aside, saving is turned off for that session, so nothing
-can overwrite it.
-
-### Borderless window on Windows
-
-The window is drawn without the native frame (Tk's `overrideredirect`). On Windows, that also
-removes it from the taskbar. Fly Notes therefore keeps a hidden, normal "proxy" window that
-holds the taskbar button:
-
-- **Minimize** hides the main window and minimizes the proxy.
-- **Clicking the taskbar button** restores the proxy, which brings the main window back.
+The architecture, how saving and recovery work, and how the borderless window keeps its taskbar
+button are described in [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
 ```powershell
-uv sync --extra dev                  # pytest, pytest-cov, ruff, pyright, pyinstaller
-uv run pytest                        # test suite
-uv run pytest -m "not gui"           # only the tests that need no display
-uv run pytest --cov=fly_notes --cov-report=term-missing
-uv run ruff check .                  # lint
-uv run ruff format .                 # format
-uv run pyright                       # type check
+uv sync --extra dev
+uv run pytest
 ```
 
-Project layout:
-
-```
-fly-notes/
-├── main.py                    # Thin launcher (also the PyInstaller entry script)
-├── fly_notes/
-│   ├── __main__.py            # Startup: DPI awareness, logging, single-instance check, Tk root
-│   ├── config.py              # Defaults, validation, config.json merging → typed AppConfig
-│   ├── paths.py               # Where the data folder is
-│   ├── model/                 # No Tkinter
-│   │   ├── task.py            # Task record and its tasks.json format
-│   │   ├── store.py           # TaskManager: tasks, undo, debounced atomic saving
-│   │   └── reorder.py         # Drag-and-drop reorder decisions
-│   ├── ui/                    # Tkinter widgets
-│   │   ├── app.py             # FlyNotesApp: builds the window and wires everything up
-│   │   ├── header.py          # Title bar: pin, minimize, close
-│   │   ├── entry.py           # New-task input
-│   │   ├── task_list.py       # Scrollable, grouped list of rows
-│   │   ├── task_item.py       # One task row
-│   │   ├── checkbox.py        # Canvas-drawn checkbox
-│   │   ├── footer.py          # Status, "Clear completed", undo notice
-│   │   └── drawing.py         # Rounded rectangles, colour blending
-│   └── platform/              # Windows-specific
-│       ├── window_controller.py  # Borderless drag/resize + taskbar proxy
-│       ├── window_state.py    # state.json: geometry, always on top, monitor checks
-│       └── single_instance.py # One running copy per tasks file (Windows named mutex)
-├── tests/                     # pytest suite, one file per module; shared fixtures in conftest.py
-├── assets/                    # App icon (window, taskbar and .exe)
-├── docs/images/               # README screenshot
-├── AGENTS.md                  # Notes for coding agents and contributors
-├── .github/                   # CI and release workflows, Dependabot, PR template
-├── scripts/release_notes.py   # Release notes from CHANGELOG.md (used by the release workflow)
-├── scripts/make_icon.ps1      # Draws assets/fly_notes.ico (16–256 px)
-├── packaging/FlyNotes.spec    # PyInstaller build spec
-├── CHANGELOG.md
-├── LICENSE
-└── pyproject.toml
-```
-
-### Branches and pull requests
-
-```mermaid
-flowchart LR
-    feat["feat/* · fix/* · refactor/* · perf/* · docs/* · chore/*"] -- "pull request<br/>(CI must pass)" --> dev
-    dev -- "release pull request<br/>+ tag vX.Y.Z" --> main
-```
-
-- Work happens on short-lived branches, opened as pull requests against `dev`.
-- `main` only receives releases from `dev`.
-- GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) runs ruff and pyright on Ubuntu and
-  the test suite on Windows for every pull request and push to `dev` and `main`.
-- On every push to `main`, once those checks pass, CI also builds `FlyNotes.exe` and uploads it
-  with its SHA-256 as a workflow artifact, kept for 30 days.
-- Dependabot ([`dependabot.yml`](.github/dependabot.yml)) opens weekly pull requests against
-  `dev` to update the GitHub Actions and the development tools in `uv.lock`.
-- User-visible changes go in the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md).
-
-### Building the .exe
-
-```powershell
-uv run pyinstaller packaging/FlyNotes.spec --clean
-```
-
-The output is `dist/FlyNotes.exe`, a PyInstaller *onefile* build. It unpacks itself to a
-temporary folder on every launch, which is why it keeps its data in `%APPDATA%\FlyNotes` (or
-next to the `.exe` in portable mode), never in that temporary folder.
-
-### Publishing a release
-
-1. Move `[Unreleased]` in `CHANGELOG.md` to a `## [X.Y.Z] - date` section, and set the same
-   version in `pyproject.toml`.
-2. Merge the release pull request from `dev` into `main`.
-3. Tag the merge commit and push the tag:
-
-   ```powershell
-   git tag -a vX.Y.Z -m "Fly Notes X.Y.Z"
-   git push origin vX.Y.Z
-   ```
-
-The [`release.yml`](.github/workflows/release.yml) workflow then checks that the tag is on
-`main`, matches the version in `pyproject.toml` and has a `CHANGELOG.md` section. It runs the
-tests, builds `FlyNotes.exe` and publishes a GitHub Release with the `.exe`, its SHA-256 file
-and that section as notes ([`scripts/release_notes.py`](scripts/release_notes.py)).
+Linting, the project layout, branches and pull requests, building the `.exe` and publishing a
+release are in [docs/development.md](docs/development.md).
 
 ## Platform notes and limitations
 

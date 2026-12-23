@@ -6,6 +6,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+A faster window with hundreds of tasks, a log file, a more forgiving `config.json` and a
+hardened release. `tasks.json`, `config.json` and `state.json` need no changes; run from
+source, the app moves them into `.data/` on its first start.
+
+### Added
+
+- Fly Notes writes a log file, `fly-notes.log`, in the data folder. The `.exe` has no
+  console, so its warnings and errors used to be lost. The file stays under about
+  256 KB, keeps two older copies, and never contains the text of your tasks. ([#92])
+- Each release comes with a signed build provenance attestation for `FlyNotes.exe`.
+  `gh attestation verify FlyNotes.exe -R dbarretol/fly-notes` checks that the file was built by
+  the repository's release workflow from the tagged commit. ([#90])
+
+### Changed
+
+- Resizing the window with many tasks takes about a quarter less time with 300 tasks. The
+  shadow behind each task row is no longer drawn when `shadow_color` is fully transparent, as
+  in both themes, so rows are 2 px shorter. Clearing completed tasks, "Show N more" and the
+  checkbox hover also do less work. ([#97])
+- One invalid value in `config.json` no longer discards the whole file: only that value goes
+  back to its default, and the theme and the other settings still apply. A pair of values that
+  contradict each other (such as `min_width` above `default_width`) both go back to their
+  defaults. After startup, a dialog lists the values that were not used. ([#115])
+- The window opens, resizes and checks off tasks just as fast with 300 tasks as with 20. Only
+  the rows near the view are laid out, and the others are built as you scroll to them. With
+  300 tasks, startup went from about 1.4 s to 0.2 s, and one resize step from about 0.8 s to
+  0.06 s. ([#122])
+- Run from source, Fly Notes keeps its data in a `.data/` folder in the project, which git
+  ignores, instead of in the project folder itself. The first start moves the existing files
+  there and notes it in the log. A relative `settings.tasks_file` is now taken from `.data/`.
+  ([#99])
+- `main.py` is gone: from source, run `uv run fly-notes` or `python -m fly_notes`. The window
+  icon now ships inside the package, so an installed copy shows it too. ([#100])
+- The configuration reference, the architecture notes and the development guide moved from the
+  README to [`docs/`](docs/). ([#117])
+
+### Fixed
+
+- A `shadow_color` written in the short `#RGB` form is drawn again: it used to come out as the
+  list background, so the shadow didn't show. ([#114])
+
 ## [1.1.1] - 2026-12-22
 
 Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json` and
@@ -38,8 +81,7 @@ Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json
   lighter frame around it. ([#98])
 - Resizing the window with many tasks is much faster: with 100 tasks, a quick drag that used to
   take seconds to catch up now follows the pointer. ([#112])
-- The window opens faster with many tasks: with 100 tasks, startup takes about a quarter less
-  time. ([#113])
+- The window opens slightly faster with many tasks. ([#113])
 
 ### Changed
 
@@ -251,7 +293,8 @@ the packaged `FlyNotes.exe`.
 Initial version: floating, always-on-top task widget with drag-to-reorder, grouping of
 completed tasks, configurable theme and taskbar-friendly minimize/restore.
 
-[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dbarretol/fly-notes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dbarretol/fly-notes/compare/v0.3.0...v1.0.0
@@ -296,8 +339,16 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#85]: https://github.com/dbarretol/fly-notes/issues/85
 [#86]: https://github.com/dbarretol/fly-notes/issues/86
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
+[#90]: https://github.com/dbarretol/fly-notes/issues/90
+[#92]: https://github.com/dbarretol/fly-notes/issues/92
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
+[#97]: https://github.com/dbarretol/fly-notes/issues/97
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
+[#99]: https://github.com/dbarretol/fly-notes/issues/99
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
 [#112]: https://github.com/dbarretol/fly-notes/issues/112
 [#113]: https://github.com/dbarretol/fly-notes/issues/113
+[#114]: https://github.com/dbarretol/fly-notes/issues/114
+[#115]: https://github.com/dbarretol/fly-notes/issues/115
+[#117]: https://github.com/dbarretol/fly-notes/issues/117
+[#122]: https://github.com/dbarretol/fly-notes/issues/122

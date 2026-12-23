@@ -5,7 +5,8 @@ import tkinter as tk
 
 import pytest
 
-from fly_notes.config import _CONTRAST_PAIRS, default_config
+from fly_notes.config import default_config
+from fly_notes.config.validation import _CONTRAST_PAIRS
 from fly_notes.model.store import TaskManager
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView
@@ -95,7 +96,8 @@ def test_scroll_region_follows_a_resize(root, cfg):
         assert region[3] >= task_list.inner_frame.winfo_height()
         assert task_list.inner_frame.winfo_width() == 210
         widths = {w.winfo_width() for w in task_list.task_widgets if w.winfo_manager()}
-        assert len(widths) == 1 and widths.pop() < 210
+        assert len(widths) == 1
+        assert widths.pop() < 210
     finally:
         win.destroy()
 
@@ -120,7 +122,8 @@ def test_scrollbar_activates_when_content_exceeds_visible_height(root, cfg):
             task_list.add_widget(w)
             widgets.append(w)
         task_list.repack()
-        win.update_idletasks()
+        # A full update: the canvas only reports its view once it has its real height.
+        win.update()
 
         assert task_list._scrollbar_visible is True
         assert task_list._scrollbar.winfo_manager() == "pack"
@@ -357,6 +360,8 @@ def test_clicking_show_more_reveals_one_page_at_a_time(capped_list, cfg):
 
     link = _show_more_link(task_list)
     assert link is not None
+    # Lay the list out first, as Tk does before a real click can reach the link.
+    link.update_idletasks()
     link.event_generate("<Button-1>")
     assert _packed_ids(widgets) == ["0", "1", "2", "3", "4", "5"]
     link = _show_more_link(task_list)
@@ -556,7 +561,7 @@ def test_rows_past_the_cap_are_built_only_when_shown(root, cfg):
 
         task_list.repack()
         assert built == ["0", "1", "2"]
-        assert task_list.row_count == 8
+        assert len(task_list.visual_order()) == 8
         link = _show_more_link(task_list)
         assert link is not None
         assert link.cget("text") == cfg.string("more_hidden_paged", count=3, hidden=5)
@@ -588,9 +593,173 @@ def test_a_lazy_row_keeps_its_group_and_can_be_removed(root, cfg):
 
         task_list.remove_task("3")  # never built
         task_list.repack()
-        assert task_list.row_count == 3
+        assert len(task_list.visual_order()) == 3
         link = _show_more_link(task_list)
         assert link is not None
         assert link.cget("text") == cfg.string("more_hidden", count=1)
     finally:
         task_list.destroy()
+
+
+def test_remove_tasks_removes_built_and_lazy_rows_in_one_call(root, cfg):
+    task_list = TaskListView(root, cfg.with_settings(max_visible_tasks=2, group_completed=False))
+    try:
+        built = []
+
+        def create(i):
+            def build():
+                built.append(TaskItem(task_list.inner_frame, cfg, task_id=str(i), text="t"))
+                return built[-1]
+
+            return build
+
+        for i in range(4):
+            task_list.add_lazy(str(i), False, create(i))
+        task_list.repack()
+        assert [w.task_id for w in task_list.task_widgets] == ["0", "1"]
+
+        task_list.remove_tasks(["0", "3"])
+        assert [r.task_id for r in task_list.visual_order()] == ["1", "2"]
+        assert not built[0].winfo_exists()
+    finally:
+        task_list.destroy()
+
+
+# ── Only the rows near the view are laid out (#122) ──
+
+WORDS = [
+    "alpha",
+    "beta",
+    "gamma",
+    "delta",
+    "epsilon",
+    "zeta",
+    "eta",
+    "theta",
+    "iota",
+    "kappa",
+    "lambda",
+    "mu",
+]
+
+
+def _mixed_text(i):
+    """Short and wrapping texts, so the rows have different heights."""
+    return " ".join(WORDS[: (i * 7) % 12 + 1]) * (1 + i % 3)
+
+
+def _long_list(root, cfg, count, height=300):
+    win = tk.Toplevel(root)
+    win.geometry(f"320x{height}+0+0")
+    task_list = TaskListView(win, cfg.with_settings(max_visible_tasks=count))
+    task_list.pack(fill="both", expand=True)
+    built = []
+
+    def create(i, done):
+        def build():
+            built.append(str(i))
+            return TaskItem(
+                task_list.inner_frame, cfg, task_id=str(i), text=_mixed_text(i), completed=done
+            )
+
+        return build
+
+    for i in range(count):
+        done = i % 4 == 0
+        task_list.add_lazy(str(i), done, create(i, done), text=_mixed_text(i))
+    task_list.repack()
+    win.update()
+    return win, task_list, built
+
+
+def _assert_rows_where_the_layout_put_them(task_list):
+    """Each laid-out row sits exactly where the spacers above it left room for."""
+    pady = task_list._cfg.spacing.xs
+    for row in task_list.packed_order():
+        top, height = task_list._row_spans[row.task_id]
+        assert (row.winfo_y() - pady, row.winfo_height() + 2 * pady) == (top, height), row.task_id
+
+
+def test_a_long_list_builds_only_the_rows_near_the_view(root, cfg):
+    win, task_list, built = _long_list(root, cfg, 200)
+    try:
+        assert 0 < len(built) < 30
+        # Before the window shows, the default height stands in for the view's.
+        assert {r.task_id for r in task_list.packed_order()} <= set(built)
+        # The spacers give the list its full height, so the scrollbar covers every task.
+        bottom = max(top + height for top, height in task_list._row_spans.values())
+        assert task_list.inner_frame.winfo_height() > bottom
+        assert len(task_list._row_spans) == 200
+        _assert_rows_where_the_layout_put_them(task_list)
+    finally:
+        win.destroy()
+
+
+def test_scrolling_builds_rows_without_moving_the_others(root, cfg):
+    win, task_list, built = _long_list(root, cfg, 120)
+    try:
+        for _ in range(60):
+            task_list._canvas.yview_scroll(2, "units")
+            win.update()
+            _assert_rows_where_the_layout_put_them(task_list)
+        task_list._canvas.yview_moveto(1.0)
+        win.update()
+        _assert_rows_where_the_layout_put_them(task_list)
+        assert task_list.shown_order()[-1].task_id in built
+        # Rows that left the view are unpacked, not destroyed.
+        assert len(task_list.packed_order()) < 30 < len(task_list.task_widgets)
+    finally:
+        win.destroy()
+
+
+def test_resizing_keeps_the_spacers_in_step_with_the_rows(root, cfg):
+    win, task_list, _ = _long_list(root, cfg, 120)
+    try:
+        task_list._canvas.yview_moveto(0.5)
+        win.update()
+        for width in (260, 420, 320):
+            win.geometry(f"{width}x300+0+0")
+            task_list.update_canvas_width(width)
+            win.update()
+            _assert_rows_where_the_layout_put_them(task_list)
+    finally:
+        win.destroy()
+
+
+def test_ensure_visible_builds_and_shows_a_row_far_below(root, cfg):
+    win, task_list, built = _long_list(root, cfg, 150)
+    try:
+        far = task_list.shown_order()[140]
+        assert far.task_id not in built
+
+        widget = task_list.ensure_visible(far)
+        win.update()
+
+        assert isinstance(widget, TaskItem)
+        assert widget.task_id == far.task_id
+        view_top = int(task_list._canvas.canvasy(0))
+        assert view_top <= widget.winfo_y()
+        assert (
+            widget.winfo_y() + widget.winfo_height() <= view_top + task_list._canvas.winfo_height()
+        )
+        _assert_rows_where_the_layout_put_them(task_list)
+    finally:
+        win.destroy()
+
+
+def test_an_unchanged_view_does_not_lay_out_the_list_again(root, cfg):
+    win, task_list, _ = _long_list(root, cfg, 50)
+    try:
+        calls = []
+        original = task_list._refresh_window
+
+        def counted() -> None:
+            calls.append(1)
+            original()
+
+        task_list._refresh_window = counted
+        for _ in range(3):
+            win.update()
+        assert calls == []
+    finally:
+        win.destroy()
