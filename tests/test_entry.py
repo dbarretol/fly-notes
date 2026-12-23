@@ -33,6 +33,13 @@ def test_entry_background_follows_the_theme(root, tmp_path):
     bar.destroy()
 
 
+def test_caret_takes_the_accent_colour(root, cfg):
+    bar = TaskEntryBar(root, cfg, on_submit=lambda _text: None)
+
+    assert bar.entry_widget.cget("insertbackground") == cfg.colors.border_focus
+    bar.destroy()
+
+
 # ── Inner padding and border (#142) ───────────
 
 

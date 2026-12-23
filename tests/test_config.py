@@ -444,16 +444,22 @@ def test_an_unknown_theme_uses_light_and_keeps_the_rest(tmp_path, caplog, theme)
 
 
 def test_missing_variable_fonts_fall_back_to_segoe_ui(cfg):
-    fonts = cfg.with_available_fonts({"Segoe UI"}).fonts
-    assert fonts.body == ("Segoe UI", 11)
-    assert fonts.body_strike == ("Segoe UI", 11, "overstrike")
+    fonts = cfg.with_available_fonts({"Segoe UI", "Sitka Text"}).fonts
+    assert fonts.footer == ("Segoe UI", 9)
     # The semibold family becomes Segoe UI bold.
     assert fonts.header == ("Segoe UI", 10, "bold")
     assert fonts.section == ("Segoe UI", 9, "bold")
 
 
+def test_missing_sitka_falls_back_to_georgia(cfg):
+    fonts = cfg.with_available_fonts({"Segoe UI Variable Text", "Georgia"}).fonts
+    assert fonts.body == ("Georgia", 11)
+    assert fonts.body_strike == ("Georgia", 11, "overstrike")
+    assert fonts.empty_hint == ("Georgia", 10, "italic")
+
+
 def test_installed_fonts_are_kept(cfg):
-    installed = {"Segoe UI Variable Text", "Segoe UI Variable Text Semibold"}
+    installed = {"Sitka Text", "Segoe UI Variable Text", "Segoe UI Variable Text Semibold"}
     assert cfg.with_available_fonts(installed) is cfg
 
 
