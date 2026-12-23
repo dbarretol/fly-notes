@@ -102,7 +102,8 @@ def test_task_item_card_canvas_gets_real_size_and_draws_rounded_shapes(root, cfg
 
         assert item._card_canvas.winfo_width() > 1
         assert item._card_canvas.winfo_height() > 1
-        assert len(item._card_canvas.find_withtag("card")) == 14
+        # The card only: the presets' shadow is fully transparent, so it is not drawn.
+        assert len(item._card_canvas.find_withtag("card")) == 7
 
         item.destroy()
     finally:
@@ -216,7 +217,8 @@ def test_long_task_text_wraps_to_fit_the_default_width(root, cfg):
         # The whole text fits in the label's width: nothing is clipped at the edge.
         assert item._label.winfo_reqwidth() <= item._label.winfo_width() + 1
         assert item._card_canvas.winfo_height() > 2 * short_height - 20
-        assert len(item._card_canvas.find_withtag("card")) == 14
+        # The card only: the presets' shadow is fully transparent, so it is not drawn.
+        assert len(item._card_canvas.find_withtag("card")) == 7
     finally:
         win.destroy()
 
@@ -545,8 +547,31 @@ def test_focus_ring_is_recoloured_in_place(root, cfg):
         win.destroy()
 
 
-def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
+def _with_shadow(cfg):
+    return dataclasses.replace(
+        cfg, colors=dataclasses.replace(cfg.colors, shadow_color="#00000040")
+    )
+
+
+def test_a_transparent_shadow_is_neither_drawn_nor_given_room(root, cfg):
     win, item = _drawn_item(root, cfg)
+    try:
+        assert item._shadow is None and item._shadow_px == 0
+    finally:
+        win.destroy()
+
+
+def test_a_visible_shadow_is_drawn_behind_the_card(root, cfg):
+    win, item = _drawn_item(root, _with_shadow(cfg))
+    try:
+        assert item._shadow is not None and item._shadow_px == 2
+        assert len(item._card_canvas.find_withtag("card")) == 14
+    finally:
+        win.destroy()
+
+
+def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
+    win, item = _drawn_item(root, _with_shadow(cfg))
     try:
         canvas = item._card_canvas
         items = canvas.find_withtag("card")
@@ -575,7 +600,7 @@ def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
 
 def test_a_resized_card_matches_a_freshly_drawn_one(root, cfg):
     """Moving the items gives the same geometry as drawing them at that size."""
-    win, item = _drawn_item(root, cfg)
+    win, item = _drawn_item(root, _with_shadow(cfg))
     try:
         w, h = item._card_size
         item._redraw_card(w + 25, h + 7)

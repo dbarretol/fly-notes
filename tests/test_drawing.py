@@ -2,7 +2,14 @@
 
 import tkinter as tk
 
-from fly_notes.ui.drawing import blend_alpha_hex, draw_rounded_rect, recolor_rounded_rect
+import pytest
+
+from fly_notes.ui.drawing import (
+    blend_alpha_hex,
+    draw_rounded_rect,
+    is_transparent_hex,
+    recolor_rounded_rect,
+)
 
 # ── Scroll affordance ─────────────────────────
 
@@ -42,3 +49,17 @@ def test_rounded_rect_returns_its_items_and_can_be_recoloured(root):
         assert float(canvas.itemcget(rect.border, "width")) == 2
     finally:
         canvas.destroy()
+
+
+@pytest.mark.parametrize(
+    ("color", "transparent"),
+    [
+        ("#00000000", True),
+        ("#FFFFFF00", True),
+        ("#00000001", False),
+        ("#000000", False),
+        ("#FFF", False),
+    ],
+)
+def test_is_transparent_hex(color, transparent):
+    assert is_transparent_hex(color) is transparent

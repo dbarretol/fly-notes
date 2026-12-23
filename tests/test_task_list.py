@@ -357,6 +357,8 @@ def test_clicking_show_more_reveals_one_page_at_a_time(capped_list, cfg):
 
     link = _show_more_link(task_list)
     assert link is not None
+    # Lay the list out first, as Tk does before a real click can reach the link.
+    link.update_idletasks()
     link.event_generate("<Button-1>")
     assert _packed_ids(widgets) == ["0", "1", "2", "3", "4", "5"]
     link = _show_more_link(task_list)
@@ -592,5 +594,29 @@ def test_a_lazy_row_keeps_its_group_and_can_be_removed(root, cfg):
         link = _show_more_link(task_list)
         assert link is not None
         assert link.cget("text") == cfg.string("more_hidden", count=1)
+    finally:
+        task_list.destroy()
+
+
+def test_remove_tasks_removes_built_and_lazy_rows_in_one_call(root, cfg):
+    task_list = TaskListView(root, cfg.with_settings(max_visible_tasks=2, group_completed=False))
+    try:
+        built = []
+
+        def create(i):
+            def build():
+                built.append(TaskItem(task_list.inner_frame, cfg, task_id=str(i), text="t"))
+                return built[-1]
+
+            return build
+
+        for i in range(4):
+            task_list.add_lazy(str(i), False, create(i))
+        task_list.repack()
+        assert [w.task_id for w in task_list.task_widgets] == ["0", "1"]
+
+        task_list.remove_tasks(["0", "3"])
+        assert [r.task_id for r in task_list.visual_order()] == ["1", "2"]
+        assert not built[0].winfo_exists()
     finally:
         task_list.destroy()
