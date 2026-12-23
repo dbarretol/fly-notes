@@ -30,6 +30,7 @@ import logging
 import sys
 import tkinter as tk
 from collections.abc import Callable
+from typing import Any
 
 from ..config import ICON_PATH, AppConfig
 
@@ -229,7 +230,8 @@ class WindowController:
             ("se", dict(relx=1.0, x=-g, rely=1.0, y=-g, width=g, height=g)),
             ("sw", dict(x=0, rely=1.0, y=-g, width=g, height=g)),
         ]
-        def add_grip(edge: str, place_kw: dict[str, object], color: str) -> None:
+
+        def add_grip(edge: str, place_kw: dict[str, Any], color: str) -> None:
             grip = tk.Frame(self.root, bg=color, cursor=_CURSOR_MAP[edge])
             grip.place(**place_kw)
             grip.bind("<Button-1>", lambda e, ed=edge: self._start_resize(ed, e))
