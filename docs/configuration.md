@@ -25,17 +25,36 @@ Example: a blue accent (focus ring and links) and a larger default window.
 | `transparency` | Window opacity, `0.0`–`1.0` | `active` (focused, default `1.0`), `inactive` (default `0.75`) |
 | `settings` | Sizes and behavior | `theme`, `default_width`, `always_on_top`, `max_visible_tasks`, `undo_timeout_ms`, `group_completed`, `checkbox_round`, `tasks_file` |
 | `spacing` | Paddings and gaps | `sm`, `md`, `lg` |
-| `fonts` | `[family, size, style…]` per text role (Segoe UI Variable, or Segoe UI where it is not installed) | `body`, `header`, `section` |
+| `fonts` | `[family, size, style…]` per text role (Sitka Text for task text and Segoe UI Variable for the rest; Georgia and Segoe UI where they are not installed) | `body`, `header`, `section` |
 | `shortcuts` | Window-wide key bindings (Tk syntax) | `new_task`, `undo`, `toggle_always_on_top`, `close` |
 | `strings` | Every UI text, for rewording or translating | `entry_placeholder`, `empty_state`, `undo_action` |
 
 The full list of keys and their defaults is `DEFAULT_CONFIG` in
 [`fly_notes/config/defaults.py`](../fly_notes/config/defaults.py).
 
+Texts show exactly as you write them, including the section titles: `section_pending`
+(default `"To do"`) and `section_completed` (default `"Done"`) are not put in capitals. The
+task counts are in the footer ("2 of 6 done"); to show them in a section title or in the
+"Clear completed" link too, add `{count}`, the number of tasks it covers:
+
+```json
+{
+  "strings": { "section_pending": "To do ({count})", "clear_completed": "Clear completed ({count})" }
+}
+```
+
+The header buttons and the row's delete button are drawn as icons from Segoe Fluent Icons
+(Windows 11) or Segoe MDL2 Assets (Windows 10). Setting `btn_pin_on`, `btn_pin_off`,
+`btn_minimize`, `btn_close` or `btn_delete` shows that text instead, in the header or footer
+font.
+
 ## Dark theme
 
-Set `settings.theme` to `"dark"` to switch every color to the dark preset (`DARK_COLORS` in
-[`fly_notes/config/themes.py`](../fly_notes/config/themes.py)). The default is `"light"`.
+The default `"light"` preset is warm paper (`#FCF3D2`) with a yellow header band (`#F4DA7A`) and
+one ink-blue accent (`#2B4C9B`) for check marks, focus, links and the text caret. Set
+`settings.theme` to `"dark"` to switch every color to the dark preset (`DARK_COLORS` in
+[`fly_notes/config/themes.py`](../fly_notes/config/themes.py)): neutral graphite (`#1D1F24`)
+with the note's yellow (`#F2D46B`) as the accent. The text caret follows `border_focus`.
 
 ```json
 {

@@ -15,7 +15,7 @@ dependencies, and ships as a single `.exe`.
 
 <p align="center">
   <img src="docs/images/fly-notes.png" width="330"
-       alt="Fly Notes window, pale yellow like a sticky note: a header with the always-on-top pin, the new-task field, a To Do section with four tasks (one wrapping onto two lines), a Completed section with two struck-through tasks, and a footer reading '2 of 6 done' with a 'Clear completed (2)' link">
+       alt="Fly Notes window, warm paper with a yellow header band and ink-blue check marks: a header with the always-on-top pin, the new-task field, a 'To do' section with four tasks (one wrapping onto two lines), a 'Done' section with two struck-through tasks, and a footer reading '2 of 6 done' with a 'Clear completed' link">
 </p>
 
 ## Contents
@@ -68,8 +68,9 @@ dependencies, and ships as a single `.exe`.
 
 **Configurable**
 
-- A sticky-note look by default (pale yellow, flat task rows) and an optional
-  [dark theme](docs/configuration.md#dark-theme).
+- A paper-and-ink look by default (warm paper, a yellow header band, one ink-blue accent and
+  flat task rows) and an optional [dark theme](docs/configuration.md#dark-theme) in graphite
+  and yellow.
 - Colors, transparency, spacing, fonts, shortcuts, behavior and every UI string can be
   overridden with an optional `config.json`.
 
@@ -131,11 +132,11 @@ fly-notes                 # or: python -m fly_notes
 | Complete / reopen a task | Click its checkbox (or focus it and press `Space`) |
 | Edit a task | Double-click its text, or hover it and press `F2`. `Enter` saves, `Esc` cancels |
 | Reorder | Drag the task's text, or focus it and press `Alt+↑` / `Alt+↓` |
-| Delete a task | Hover it and click its delete button, or focus it and press `Delete` |
+| Delete a task | Hover it and click its trash-can button, or focus it and press `Delete` |
 | Undo a delete or clear | Click **Undo** in the footer within a few seconds, or press `Ctrl+Z` later |
 | Move / resize the window | Drag the header / drag any edge or corner |
-| Keep it on top or not | Click the header pin (`▲` on top, `△` normal) or press `Ctrl+T` |
-| Minimize / close | Use the `—` / `✕` buttons in the header (`Ctrl+W` closes) |
+| Keep it on top or not | Click the header pin (filled on top, outlined normal) or press `Ctrl+T` |
+| Minimize / close | Use the minimize / close buttons in the header (`Ctrl+W` closes) |
 
 ### Keyboard shortcuts
 

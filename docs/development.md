@@ -35,14 +35,17 @@ fly-notes/
 │   │   ├── entry.py           # New-task input
 │   │   ├── task_list.py       # Scrollable, grouped list of rows
 │   │   ├── task_item.py       # One task row
+│   │   ├── inline_editor.py   # Wrapping editor shown while a task is edited
 │   │   ├── checkbox.py        # Canvas-drawn checkbox
 │   │   ├── footer.py          # Status, "Clear completed", undo notice
 │   │   ├── link.py            # Text link (footer, "Show N more")
+│   │   ├── icons.py           # Header and delete icons (Segoe Fluent Icons / MDL2 Assets)
 │   │   └── drawing.py         # Rounded rectangles
 │   ├── assets/fly_notes.ico   # App icon (window, taskbar and .exe), shipped as package data
 │   └── platform/              # Windows-specific
 │       ├── window_controller.py  # Borderless drag/resize + taskbar proxy
 │       ├── window_state.py    # state.json: geometry, always on top, monitor checks
+│       ├── window_frame.py    # Windows 11 rounded corners and shadow (DWM)
 │       └── single_instance.py # One running copy per tasks file (Windows named mutex)
 ├── tests/                     # pytest suite, one file per module; shared fixtures in conftest.py
 ├── docs/                      # Configuration, architecture and this guide; images/ has the screenshot

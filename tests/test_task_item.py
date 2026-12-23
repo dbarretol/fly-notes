@@ -310,7 +310,7 @@ def _editor(item):
     return item._editor
 
 
-def test_begin_edit_swaps_label_for_entry_with_the_task_text(root, cfg):
+def test_begin_edit_swaps_label_for_editor_with_the_task_text(root, cfg):
     win, item = _editable_item(root, cfg)
     try:
         item.begin_edit()
@@ -333,9 +333,8 @@ def test_enter_saves_the_edit_through_the_callback(root, cfg):
     win, item = _editable_item(root, cfg, on_text_change=on_change)
     try:
         item.begin_edit()
-        _editor(item).delete(0, tk.END)
-        _editor(item).insert(0, " Fixed ")
-        assert item._commit_edit_event() == "break"
+        _editor(item).set(" Fixed ")
+        item.commit_edit()
 
         assert calls == [" Fixed "]
         assert not item.is_editing
@@ -351,9 +350,8 @@ def test_escape_cancels_the_edit_without_calling_back(root, cfg):
     win, item = _editable_item(root, cfg, on_text_change=lambda i, t: calls.append(t) or t)
     try:
         item.begin_edit()
-        _editor(item).delete(0, tk.END)
-        _editor(item).insert(0, "changed")
-        assert item._cancel_edit_event() == "break"
+        _editor(item).set("changed")
+        item.cancel_edit()
 
         assert calls == []
         assert item._label.cget("text") == "Original"
@@ -367,7 +365,7 @@ def test_rejected_edit_keeps_the_original_text(root, cfg):
     win, item = _editable_item(root, cfg, on_text_change=lambda i, t: None)
     try:
         item.begin_edit()
-        _editor(item).delete(0, tk.END)
+        _editor(item).set("")
         item.commit_edit()
 
         assert item._label.cget("text") == "Original"
@@ -381,7 +379,7 @@ def test_edited_text_rewraps_the_card(root, cfg):
     try:
         short_height = item._card_canvas.winfo_height()
         item.begin_edit()
-        _editor(item).insert(tk.END, " " + LONG_TEXT)
+        _editor(item).set(_editor(item).get() + " " + LONG_TEXT)
         item.commit_edit()
         win.update()
 
@@ -709,5 +707,105 @@ def test_row_heights_match_the_built_row(root, cfg, width, shadow):
 
         for item, (text, done) in zip(items, cases, strict=True):
             assert heights.card_height(text, done, width) == item.winfo_height(), (text, done)
+    finally:
+        win.destroy()
+
+
+# ── Editing long tasks (#138) ─────────────────
+
+
+def test_editing_a_wrapped_task_keeps_its_lines_and_row_height(root, cfg):
+    win, _, _, item = _item_in_list_of_width(root, cfg, LONG_TEXT, cfg.settings.default_width)
+    try:
+        height = item._card_canvas.winfo_height()
+        label_height = item._label.winfo_height()
+        item.begin_edit()
+        win.update()
+        editor = _editor(item)
+
+        assert editor.line_count > 1
+        assert editor.winfo_height() == label_height
+        assert item._card_canvas.winfo_height() == height
+        assert editor.winfo_width() == int(item._label.cget("wraplength")) + 2 * item._metrics.pad_x
+    finally:
+        win.destroy()
+
+
+def test_typing_more_lines_grows_the_row_while_editing(root, cfg):
+    win, _, _, item = _item_in_list_of_width(root, cfg, "Short", cfg.settings.default_width)
+    try:
+        height = item._card_canvas.winfo_height()
+        item.begin_edit()
+        _editor(item).set(LONG_TEXT)
+        _editor(item)._fit()
+        win.update()
+        assert item._card_canvas.winfo_height() > height
+
+        item.cancel_edit()
+        win.update()
+        assert item._card_canvas.winfo_height() == height
+    finally:
+        win.destroy()
+
+
+def test_delete_button_stays_hidden_while_editing(root, cfg):
+    win, item = _editable_item(root, cfg)
+    try:
+        item._on_enter()
+        assert item._delete_visible
+        item.begin_edit()
+        assert not item._delete_visible
+        item._on_enter()
+        assert not item._delete_visible
+        item.cancel_edit()
+        assert item._delete_visible
+    finally:
+        win.destroy()
+
+
+# ── Checkbox on the first line (#139) ──────────
+
+
+@pytest.mark.parametrize("font_size", [8, 11, 18])
+@pytest.mark.parametrize("checkbox_size", [14, 18, 34])
+def test_checkbox_is_centred_on_the_first_line(root, cfg, font_size, checkbox_size):
+    fonts = dataclasses.replace(
+        cfg.fonts,
+        body=(cfg.fonts.body[0], font_size),
+        body_strike=(cfg.fonts.body[0], font_size, "overstrike"),
+    )
+    custom = dataclasses.replace(cfg.with_settings(checkbox_size=checkbox_size), fonts=fonts)
+    win, _, _, item = _item_in_list_of_width(root, custom, LONG_TEXT, 260)
+    try:
+        label, check, metrics = item._label, item._check, item._metrics
+        assert label.winfo_height() > 2 * metrics.line_height  # wraps
+        first_line_centre = label.winfo_y() + metrics.pad_y + metrics.line_height / 2
+        check_centre = check.winfo_y() + check.winfo_height() / 2
+        assert abs(check_centre - first_line_centre) <= 1
+    finally:
+        win.destroy()
+
+
+@pytest.mark.parametrize("width", [220, 340])
+def test_row_heights_match_a_row_with_a_large_checkbox(root, cfg, width):
+    custom = cfg.with_settings(checkbox_size=34)
+    win = tk.Toplevel(root)
+    try:
+        win.geometry(f"{width}x600+0+0")
+        canvas = tk.Canvas(win, highlightthickness=0, bd=0)
+        canvas.pack(fill="both", expand=True)
+        inner = tk.Frame(canvas)
+        canvas.create_window((0, 0), window=inner, anchor="nw", width=width)
+        heights = RowHeights(win, custom)
+        items = [
+            TaskItem(inner, custom, task_id=str(i), text=text)
+            for i, text in enumerate(("Short", LONG_TEXT))
+        ]
+        for item in items:
+            item.pack(fill="x")
+        win.update()
+
+        for item in items:
+            assert heights.card_height(item.task_text, False, width) == item.winfo_height()
     finally:
         win.destroy()

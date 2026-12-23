@@ -6,6 +6,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+A new look, paper and ink, in both themes: clearer icons, counts shown once, rounded corners on
+Windows 11, and fixes for long tasks and the empty list. `tasks.json`, `config.json` and
+`state.json` need no changes; colors, fonts and strings you set in `config.json` still win
+over the new defaults.
+
+### Changed
+
+- Section titles show `strings.section_pending` and `strings.section_completed` as written,
+  instead of always in capitals. The defaults are now "To do" and "Done". ([#137])
+- The new-task field has inner padding: the text no longer touches the border, and it starts
+  in the same column as the task checkboxes. ([#142])
+- The header buttons are icons from Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10): a pin,
+  filled while the window stays on top, then minimize and close. A task's delete button is a
+  trash can instead of the same ✕ that closes the app. A text set for `btn_pin_on`,
+  `btn_pin_off`, `btn_minimize`, `btn_close` or the new `btn_delete` in `config.json` is still
+  shown as written. ([#140])
+- Task counts appear once, in the footer ("2 of 6 done"). The section titles and the "Clear
+  completed" link no longer repeat them; add `{count}` to their strings in `config.json` to
+  bring them back. ([#141])
+- On Windows 11 the window has rounded corners and the system shadow, like other windows.
+  Windows 10 keeps the square frame. ([#143])
+- New look, paper and ink: warm paper with a yellow header band and one ink-blue accent for
+  check marks, focus, links and the text caret, replacing the green check and the amber accent.
+  The dark theme is neutral graphite with the note's yellow as the accent, instead of brown.
+  Task text is set in Sitka Text (Georgia where it is missing), and the empty list says
+  "Nothing here yet. Type a task above and press Enter." ([#144])
+
+### Fixed
+
+- The empty-list hint wraps to the window's width instead of being cut off at both edges in a
+  narrow window or with a longer `strings.empty_state`. ([#136])
+- Editing a task that wraps onto several lines keeps it on those lines, wrapped like the task
+  text, instead of a single clipped line; the row keeps its height and grows if you type more.
+  Pasted line breaks become spaces, and the text stays within `max_task_length`. ([#138])
+- In a task that wraps onto several lines, the checkbox lines up with the first line instead of
+  the middle of the row. ([#139])
+
 ## [1.2.0] - 2026-12-23
 
 A faster window with hundreds of tasks, a log file, a more forgiving `config.json` and a
@@ -293,7 +332,8 @@ the packaged `FlyNotes.exe`.
 Initial version: floating, always-on-top task widget with drag-to-reorder, grouping of
 completed tasks, configurable theme and taskbar-friendly minimize/restore.
 
-[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/dbarretol/fly-notes/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dbarretol/fly-notes/compare/v1.0.0...v1.1.0
@@ -352,3 +392,12 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#115]: https://github.com/dbarretol/fly-notes/issues/115
 [#117]: https://github.com/dbarretol/fly-notes/issues/117
 [#122]: https://github.com/dbarretol/fly-notes/issues/122
+[#136]: https://github.com/dbarretol/fly-notes/issues/136
+[#137]: https://github.com/dbarretol/fly-notes/issues/137
+[#138]: https://github.com/dbarretol/fly-notes/issues/138
+[#139]: https://github.com/dbarretol/fly-notes/issues/139
+[#140]: https://github.com/dbarretol/fly-notes/issues/140
+[#141]: https://github.com/dbarretol/fly-notes/issues/141
+[#142]: https://github.com/dbarretol/fly-notes/issues/142
+[#143]: https://github.com/dbarretol/fly-notes/issues/143
+[#144]: https://github.com/dbarretol/fly-notes/issues/144

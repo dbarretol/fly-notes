@@ -12,7 +12,7 @@ flowchart TD
     subgraph ui["ui/"]
         app["app.py<br/>FlyNotesApp"]
         widgets["header · entry · task_list · footer · link"]
-        item["task_item.py · checkbox.py<br/>one task row"]
+        item["task_item.py · checkbox.py · inline_editor.py<br/>one task row"]
     end
 
     subgraph model["model/"]
@@ -22,7 +22,7 @@ flowchart TD
     end
 
     subgraph platform["platform/"]
-        win["window_controller.py<br/>drag, resize, taskbar proxy"]
+        win["window_controller.py · window_frame.py<br/>drag, resize, taskbar proxy, rounded corners"]
         state["window_state.py<br/>state.json, monitor checks"]
         single["single_instance.py<br/>one copy per tasks file"]
     end

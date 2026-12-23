@@ -1,5 +1,6 @@
 """TaskListView: scrolling, grouping, the row cap and the 'Show N more' link."""
 
+import dataclasses
 import random
 import tkinter as tk
 
@@ -258,11 +259,11 @@ def test_ensure_visible_scrolls_a_row_into_view(root, cfg):
 # ── Section header hierarchy ──────────────────
 
 
-def test_section_headers_are_uppercase_bold_and_use_dedicated_color(root, tmp_path, cfg):
+def test_section_headers_are_bold_and_use_dedicated_color(root, tmp_path, cfg):
     """Regression for 'headers look like secondary body text': pending/
-    completed section headers must render uppercase, in font_section
-    (now bold), and in the dedicated section_header colour -- distinct
-    from the plain text_secondary/font_footer '+N more' hint."""
+    completed section headers must render in font_section (bold) and in
+    the dedicated section_header colour -- distinct from the plain
+    text_secondary/font_footer '+N more' hint."""
     manager = TaskManager(tasks_file=str(tmp_path / "tasks.json"))
     task_a = manager.add_task("Pending A")
     task_b = manager.add_task("Done B", completed=True)
@@ -277,8 +278,8 @@ def test_section_headers_are_uppercase_bold_and_use_dedicated_color(root, tmp_pa
 
     labels = [w for w in task_list.inner_frame.pack_slaves() if isinstance(w, tk.Label)]
     texts = {lbl.cget("text") for lbl in labels}
-    assert "TO DO (1)" in texts
-    assert "COMPLETED (1)" in texts
+    assert "To do" in texts
+    assert "Done" in texts
     for lbl in labels:
         assert lbl.cget("fg") == cfg.colors.section_header
         assert "bold" in str(lbl.cget("font"))
@@ -286,6 +287,58 @@ def test_section_headers_are_uppercase_bold_and_use_dedicated_color(root, tmp_pa
     for w in widgets:
         w.destroy()
     task_list.destroy()
+
+
+def test_section_headers_show_the_strings_as_written(root, cfg):
+    """No forced capitals (#137): config.json decides the case."""
+    custom = dataclasses.replace(
+        cfg,
+        strings=dataclasses.replace(
+            cfg.strings, section_pending="pendientes · {count}", section_completed="Hechas"
+        ),
+    )
+    task_list = TaskListView(root, custom)
+    try:
+        for i, done in enumerate((False, True)):
+            item = TaskItem(task_list.inner_frame, custom, task_id=str(i), text="t", completed=done)
+            task_list.add_widget(item)
+        task_list.repack()
+
+        texts = [
+            w.cget("text") for w in task_list.inner_frame.pack_slaves() if isinstance(w, tk.Label)
+        ]
+        assert texts == ["pendientes · 1", "Hechas"]
+    finally:
+        task_list.destroy()
+
+
+def test_empty_state_hint_wraps_to_the_list_width(root, cfg):
+    """A long hint in a narrow window wraps instead of being cut off (#136)."""
+    long_hint = " ".join(["Nothing to do yet, type a task in the field above."] * 3)
+    custom = dataclasses.replace(
+        cfg, strings=dataclasses.replace(cfg.strings, empty_state=long_hint)
+    )
+    win = tk.Toplevel(root)
+    win.geometry("200x300+0+0")
+    task_list = TaskListView(win, custom)
+    task_list.pack(fill="both", expand=True)
+    try:
+        task_list.update_canvas_width(200)
+        task_list.repack()
+        win.update()
+        label = task_list._empty_label
+        wrap = int(label.cget("wraplength"))
+        assert 0 < wrap <= 200 - 2 * custom.spacing.xl
+        assert label.winfo_reqwidth() <= 200
+        one_line = tk.Label(
+            win, text="x", font=custom.fonts.empty_hint, pady=custom.spacing.xxl
+        ).winfo_reqheight()
+        assert label.winfo_reqheight() > one_line
+
+        task_list.update_canvas_width(400)
+        assert int(label.cget("wraplength")) == 400 - 2 * custom.spacing.xl
+    finally:
+        win.destroy()
 
 
 def test_more_hidden_indicator_keeps_plain_style_not_header_style(root, cfg):
@@ -449,6 +502,13 @@ def _spy_pack(widgets):
 
 
 def test_repack_reuses_section_headers_and_updates_their_counts(root, cfg):
+    # The default titles have no count (#141); a "{count}" in config.json still works.
+    cfg = dataclasses.replace(
+        cfg,
+        strings=dataclasses.replace(
+            cfg.strings, section_pending="To do ({count})", section_completed="Done ({count})"
+        ),
+    )
     task_list, widgets = _list_with(root, cfg, 3, completed={2})
     try:
         children = set(task_list.inner_frame.winfo_children())
@@ -459,7 +519,7 @@ def test_repack_reuses_section_headers_and_updates_their_counts(root, cfg):
         texts = [
             w.cget("text") for w in task_list.inner_frame.pack_slaves() if isinstance(w, tk.Label)
         ]
-        assert texts == ["TO DO (1)", "COMPLETED (2)"]
+        assert texts == ["To do (1)", "Done (2)"]
         assert _packed_rows(task_list) == [widgets[1], widgets[0], widgets[2]]
     finally:
         task_list.destroy()
