@@ -24,7 +24,9 @@ runtime dependencies.
 - Code, comments, commits, issues and pull requests are in English.
 - Branches: `feat/*`, `fix/*`, `refactor/*`, `perf/*`, `docs/*` and `chore/*` branch off
   `dev` and go back to it through a pull request. `main` only receives release pull requests
-  from `dev`.
+  from `dev`. Rulesets enforce this: `main` and `dev` take no direct or force pushes and need
+  the `Lint` and `Tests (Windows)` checks, and `v*` tags can't be moved or deleted
+  ([docs/development.md](docs/development.md#repository-rules)).
 - Imports go at the top of the file (ruff `PLC0415`). The only exceptions are the
   Windows-only `ctypes` imports inside a `try` that falls back when they fail; they carry
   a `# noqa: PLC0415` with the reason.

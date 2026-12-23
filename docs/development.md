@@ -75,7 +75,20 @@ flowchart LR
 - On every push to `main`, once those checks pass, CI also builds `FlyNotes.exe` and uploads it
   with its SHA-256 as a workflow artifact, kept for 30 days.
 - Dependabot ([`dependabot.yml`](../.github/dependabot.yml)) opens weekly pull requests against
-  `dev` to update the GitHub Actions and the development tools in `uv.lock`.
+  `dev` to update the GitHub Actions and the development tools in `uv.lock`. It also raises
+  alerts for vulnerable dependencies and opens security fixes; GitHub sends those against
+  `main`, so retarget them to `dev`.
+- CodeQL (GitHub's default setup) scans the Python code and the workflows on every pull
+  request and push, and weekly.
+
+### Repository rules
+
+Two rulesets apply to everyone, administrators included:
+
+- **Protect main and dev**: changes only through a pull request (no review required), with
+  the `Lint` and `Tests (Windows)` checks passing. Force pushes and deletion are blocked.
+- **Protect release tags**: a `v*` tag can be created, but never moved or deleted. A wrong
+  release is fixed with a new version.
 - User-visible changes go in the `[Unreleased]` section of [CHANGELOG.md](../CHANGELOG.md).
 
 ## Updating the screenshot
