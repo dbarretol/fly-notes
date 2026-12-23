@@ -10,9 +10,12 @@ import atexit
 import logging
 import sys
 import tkinter as tk
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from fly_notes import __version__
 from fly_notes.config import load_config
+from fly_notes.paths import APP_PATHS
 from fly_notes.platform.single_instance import SingleInstance, instance_key
 from fly_notes.ui.app import FlyNotesApp
 
@@ -32,12 +35,44 @@ def _configure_platform() -> None:
             pass
 
 
-def _configure_logging() -> None:
-    """Bootstrap application-wide logging."""
+# The log file rotates at about 256 KB and keeps two old copies (fly-notes.log.1, .2).
+_LOG_MAX_BYTES = 256 * 1024
+_LOG_BACKUPS = 2
+
+
+def _log_handlers(log_file: Path) -> list[logging.Handler]:
+    """A rotating handler for *log_file*, plus ``stderr`` when there is one.
+
+    The windowed ``.exe`` has no console (``sys.stderr`` is ``None``), so the
+    file is the only place its warnings end up. A log file that can't be
+    created is skipped: logging must never stop the app from starting.
+    """
+    handlers: list[logging.Handler] = []
+    if sys.stderr is not None:
+        handlers.append(logging.StreamHandler())
+    try:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(
+            RotatingFileHandler(
+                log_file,
+                maxBytes=_LOG_MAX_BYTES,
+                backupCount=_LOG_BACKUPS,
+                encoding="utf-8",
+                delay=True,
+            )
+        )
+    except OSError:
+        pass
+    return handlers or [logging.NullHandler()]
+
+
+def _configure_logging(log_file: Path = APP_PATHS.log_file) -> None:
+    """Bootstrap application-wide logging to *log_file* (and the console, if any)."""
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        datefmt="%H:%M:%S",
+        datefmt="%Y-%m-%d %H:%M:%S",
+        handlers=_log_handlers(log_file),
     )
 
 

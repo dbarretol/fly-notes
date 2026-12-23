@@ -27,6 +27,7 @@ from pathlib import Path
 APP_DIR_NAME = "FlyNotes"
 CONFIG_FILENAME = "config.json"
 TASKS_FILENAME = "tasks.json"
+LOG_FILENAME = "fly-notes.log"
 
 _SOURCE_ROOT = Path(__file__).resolve().parent.parent
 
@@ -46,6 +47,10 @@ class AppPaths:
     @property
     def tasks_file(self) -> Path:
         return self.data_dir / TASKS_FILENAME
+
+    @property
+    def log_file(self) -> Path:
+        return self.data_dir / LOG_FILENAME
 
     @property
     def icon_file(self) -> Path:
