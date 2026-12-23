@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Section titles show `strings.section_pending` and `strings.section_completed` as written,
+  instead of always in capitals. The defaults are now "To do" and "Done". ([#137])
+- The new-task field has inner padding: the text no longer touches the border, and it starts
+  in the same column as the task checkboxes. ([#142])
+
+### Fixed
+
+- The empty-list hint wraps to the window's width instead of being cut off at both edges in a
+  narrow window or with a longer `strings.empty_state`. ([#136])
+- Editing a task that wraps onto several lines keeps it on those lines, wrapped like the task
+  text, instead of a single clipped line; the row keeps its height and grows if you type more.
+  Pasted line breaks become spaces, and the text stays within `max_task_length`. ([#138])
+- In a task that wraps onto several lines, the checkbox lines up with the first line instead of
+  the middle of the row. ([#139])
+
 ## [1.2.0] - 2026-12-23
 
 A faster window with hundreds of tasks, a log file, a more forgiving `config.json` and a
@@ -352,3 +369,8 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#115]: https://github.com/dbarretol/fly-notes/issues/115
 [#117]: https://github.com/dbarretol/fly-notes/issues/117
 [#122]: https://github.com/dbarretol/fly-notes/issues/122
+[#136]: https://github.com/dbarretol/fly-notes/issues/136
+[#137]: https://github.com/dbarretol/fly-notes/issues/137
+[#138]: https://github.com/dbarretol/fly-notes/issues/138
+[#139]: https://github.com/dbarretol/fly-notes/issues/139
+[#142]: https://github.com/dbarretol/fly-notes/issues/142

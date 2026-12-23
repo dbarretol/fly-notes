@@ -15,7 +15,7 @@ dependencies, and ships as a single `.exe`.
 
 <p align="center">
   <img src="docs/images/fly-notes.png" width="330"
-       alt="Fly Notes window, pale yellow like a sticky note: a header with the always-on-top pin, the new-task field, a To Do section with four tasks (one wrapping onto two lines), a Completed section with two struck-through tasks, and a footer reading '2 of 6 done' with a 'Clear completed (2)' link">
+       alt="Fly Notes window, pale yellow like a sticky note: a header with the always-on-top pin, the new-task field, a 'To do' section with four tasks (one wrapping onto two lines), a 'Done' section with two struck-through tasks, and a footer reading '2 of 6 done' with a 'Clear completed (2)' link">
 </p>
 
 ## Contents
