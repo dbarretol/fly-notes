@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-22
+
+Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json` and
+`state.json` need no changes.
+
 ### Added
 
 - New color keys `text_on_danger`, for the ✕ of the delete and close buttons on their red
@@ -244,7 +249,8 @@ the packaged `FlyNotes.exe`.
 Initial version: floating, always-on-top task widget with drag-to-reorder, grouping of
 completed tasks, configurable theme and taskbar-friendly minimize/restore.
 
-[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dbarretol/fly-notes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dbarretol/fly-notes/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/dbarretol/fly-notes/compare/v0.2.0...v0.3.0
