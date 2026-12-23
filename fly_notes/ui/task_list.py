@@ -20,6 +20,8 @@ _BUFFER_SHARE = 0.5
 _MORE_BELOW_HINT_PX = 3
 # Windows reports one notch of the mouse wheel as a delta of 120.
 _WHEEL_DELTA = 120
+# The empty-state hint never wraps narrower than this.
+_MIN_EMPTY_WRAP = 80
 
 
 class LazyRow:
@@ -130,6 +132,8 @@ class TaskListView(tk.Frame):
             bg=self._cfg.colors.content_bg,
             font=self._cfg.fonts.empty_hint,
             pady=self._cfg.spacing.xxl,
+            justify="center",
+            wraplength=self._empty_wrap_width(self._cfg.settings.default_width),
         )
 
         # Section headers, separator, "Show N more" link and bottom spacer are
@@ -329,7 +333,14 @@ class TaskListView(tk.Frame):
         The spacers of the rows not laid out get their new height once, at idle.
         """
         self._canvas.itemconfigure(self._canvas_win_id, width=width)
+        wrap = self._empty_wrap_width(width)
+        if int(self._empty_label.cget("wraplength")) != wrap:
+            self._empty_label.config(wraplength=wrap)
         self._schedule_window()
+
+    def _empty_wrap_width(self, list_width: int) -> int:
+        """Width the empty-state hint wraps at, inside its side padding (#136)."""
+        return max(_MIN_EMPTY_WRAP, list_width - 2 * self._cfg.spacing.xl)
 
     def destroy(self) -> None:
         # A layout still waiting for idle would run on destroyed widgets.
@@ -409,7 +420,7 @@ class TaskListView(tk.Frame):
             if pending:
                 self._set_text(
                     self._pending_header,
-                    self._cfg.string("section_pending", count=len(pending)).upper(),
+                    self._cfg.string("section_pending", count=len(pending)),
                 )
                 layout.append(self._pending_header)
                 layout += [r for r in pending if id(r) in shown_ids]
@@ -418,7 +429,7 @@ class TaskListView(tk.Frame):
                     layout.append(self._separator)
                 self._set_text(
                     self._completed_header,
-                    self._cfg.string("section_completed", count=len(completed)).upper(),
+                    self._cfg.string("section_completed", count=len(completed)),
                 )
                 layout.append(self._completed_header)
                 layout += [r for r in completed if id(r) in shown_ids]
@@ -544,7 +555,8 @@ class TaskListView(tk.Frame):
             label.config(text=text)
 
     def _make_section_label(self) -> tk.Label:
-        # Small uppercase semibold text in the muted section_header colour: it
+        # Small semibold text in the muted section_header colour, shown as the
+        # strings write it (#137): it
         # labels the group without competing with the task text or the header.
         return tk.Label(
             self._inner,

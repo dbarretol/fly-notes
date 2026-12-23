@@ -32,6 +32,10 @@ Example: a blue accent (focus ring and links) and a larger default window.
 The full list of keys and their defaults is `DEFAULT_CONFIG` in
 [`fly_notes/config/defaults.py`](../fly_notes/config/defaults.py).
 
+Texts show exactly as you write them, including the section titles: `section_pending`
+(default `"To do ({count})"`) and `section_completed` (default `"Done ({count})"`) are not
+put in capitals. `{count}` is the number of tasks in the section.
+
 ## Dark theme
 
 Set `settings.theme` to `"dark"` to switch every color to the dark preset (`DARK_COLORS` in

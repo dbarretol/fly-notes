@@ -23,6 +23,7 @@ from .drawing import (
     move_rounded_rect,
     recolor_rounded_rect,
 )
+from .inline_editor import InlineEditor
 
 # Never wrap narrower than this, so a tiny window doesn't stack one word per line.
 _MIN_WRAP_WIDTH = 60
@@ -54,9 +55,45 @@ def label_wrap_width(
 
 
 def card_height(cfg: AppConfig, label_height: int, check_height: int) -> int:
-    """Height of a row's card around a label *label_height* tall."""
+    """Height of a row's card around a label *label_height* tall.
+
+    Both heights include the top padding ``first_line_offsets`` gives them.
+    """
     content = max(label_height, check_height) + 2 * cfg.settings.item_padding_y
     return content + 2 * cfg.settings.border_radius + shadow_px(cfg)
+
+
+@dataclass(frozen=True, slots=True)
+class TextMetrics:
+    """Where a task label's lines are: the line height and the label's inner padding."""
+
+    line_height: int
+    pad_x: int
+    pad_y: int
+
+    @classmethod
+    def of(cls, label: tk.Label, font: object) -> TextMetrics:
+        line = int(label.tk.call("font", "metrics", font, "-linespace"))
+        # cget() can return a Tcl object for screen distances: let Tk turn them into pixels.
+        border, pad_x, pad_y = (
+            label.winfo_pixels(str(label.cget(option))) for option in ("bd", "padx", "pady")
+        )
+        return cls(line, border + pad_x, border + pad_y)
+
+    def lines_in(self, label_height: int) -> int:
+        """How many lines a label *label_height* tall holds."""
+        return max(1, round((label_height - 2 * self.pad_y) / self.line_height))
+
+
+def first_line_offsets(metrics: TextMetrics, check_size: int) -> tuple[int, int]:
+    """Top padding of the checkbox and of the label (#139).
+
+    Centres the checkbox on the label's first line, however many lines the
+    task wraps to. A checkbox taller than the line moves the label down instead.
+    """
+    first_line = metrics.line_height + 2 * metrics.pad_y
+    span = max(first_line, check_size)
+    return (span - check_size) // 2, (span - first_line) // 2
 
 
 class BoolValue:
@@ -140,6 +177,7 @@ class TaskItem(tk.Frame):
         self._is_dragging = False
         self._drag_active = False
         self._has_focus = False
+        self._delete_visible = False
         self._card_fill = (
             self._cfg.colors.item_bg_completed if completed else self._cfg.colors.item_bg
         )
@@ -185,6 +223,7 @@ class TaskItem(tk.Frame):
         )
 
         # ── Custom Checkbox ─────────────────
+        # Packed below, once the label tells where its first line is.
         self._check = CustomCheckbox(
             self._content,
             size=self._cfg.settings.checkbox_size,
@@ -198,7 +237,6 @@ class TaskItem(tk.Frame):
             mark_color=self._cfg.colors.checkbox_mark,
             round_box=self._cfg.settings.checkbox_round,
         )
-        self._check.pack(side="left", padx=(0, self._cfg.spacing.md))
 
         # ── Label ───────────────────────────
         self._label = tk.Label(
@@ -210,11 +248,20 @@ class TaskItem(tk.Frame):
             anchor="w",
             justify="left",
         )
-        self._label.pack(side="left", fill="x", expand=True)
+        # The checkbox and the label line up on the label's first line (#139).
+        self._metrics = TextMetrics.of(self._label, self._cfg.fonts.body)
+        check_top, self._label_top = first_line_offsets(
+            self._metrics, self._check.winfo_reqheight()
+        )
+        self._check_height = self._check.winfo_reqheight() + check_top
+        self._check.pack(
+            side="left", anchor="n", padx=(0, self._cfg.spacing.md), pady=(check_top, 0)
+        )
+        self._pack_main(self._label)
         # Set from the row's real width in ``_on_canvas_configure``; 0 = no wrap.
         self._wrap_width = 0
         # Inline editor, only while editing (see begin_edit).
-        self._editor: tk.Entry | None = None
+        self._editor: InlineEditor | None = None
 
         # ── Delete button (hidden by default) ──
         self._delete_btn = tk.Button(
@@ -232,7 +279,6 @@ class TaskItem(tk.Frame):
             relief="flat",
             takefocus=True,
         )
-        self._delete_visible = False
 
         # ── Bindings ────────────────────────
         self._bind_hover()
@@ -352,32 +398,33 @@ class TaskItem(tk.Frame):
         return self._editor is not None
 
     def begin_edit(self) -> None:
-        """Swap the label for an Entry holding the task text, selected and focused."""
+        """Swap the label for an editor holding the task text, selected and focused.
+
+        The editor wraps the text like the label and is as tall, so the row
+        keeps its height (#138). The delete button stays hidden meanwhile.
+        """
         if self._editor is not None:
             return
         self._is_dragging = False
-        editor = tk.Entry(
+        self._hide_delete_btn()
+        wrap = self._wrap_width or self._label_wrap_width(self._content.winfo_width())
+        editor = InlineEditor(
             self._content,
-            bg=self._cfg.colors.entry_bg,
-            fg=self._cfg.colors.text_primary,
-            insertbackground=self._cfg.colors.text_primary,
-            font=self._cfg.fonts.body,
-            bd=0,
-            highlightthickness=1,
-            highlightbackground=self._cfg.colors.entry_border,
-            highlightcolor=self._cfg.colors.border_focus,
+            self._cfg,
+            text=self.task_text,
+            wrap_width=wrap,
+            line_height=self._metrics.line_height,
+            lines=self._metrics.lines_in(self._label.winfo_reqheight()),
+            text_pad=(self._metrics.pad_x, self._metrics.pad_y),
+            on_commit=self.commit_edit,
+            on_cancel=self.cancel_edit,
+            on_resize=self._fit_editor,
         )
-        editor.insert(0, self.task_text)
-        editor.select_range(0, tk.END)
-        editor.icursor(tk.END)
-        editor.bind("<Return>", self._commit_edit_event)
-        editor.bind("<KP_Enter>", self._commit_edit_event)
-        editor.bind("<Escape>", self._cancel_edit_event)
-        editor.bind("<FocusOut>", lambda e: self.commit_edit())
         self._label.pack_forget()
-        self._pack_main(editor)
         self._editor = editor
-        editor.focus_set()
+        self._pack_main(editor)
+        self._fit_editor()
+        editor.focus_text()
 
     def commit_edit(self) -> None:
         """Save the edited text through ``on_text_change``; empty or unchanged text cancels."""
@@ -396,31 +443,43 @@ class TaskItem(tk.Frame):
         if self._editor is not None:
             self._close_editor()
 
-    def _commit_edit_event(self, event: tk.Event | None = None) -> str:
-        self.commit_edit()
-        return "break"
-
-    def _cancel_edit_event(self, event: tk.Event | None = None) -> str:
-        # "break": Escape never reaches window-level bindings while editing.
-        self.cancel_edit()
-        return "break"
-
     def _close_editor(self) -> None:
         editor, self._editor = self._editor, None
-        had_focus = editor is not None and editor.focus_get() is editor
+        had_focus = editor is not None and editor.has_focus()
         if editor is not None:
             editor.destroy()
         self._pack_main(self._label)
         if had_focus:
             self.winfo_toplevel().focus_set()
         self._refit()
+        if self._is_hovered:
+            self._show_delete_btn()
+
+    def _fit_editor(self) -> None:
+        """Resize the card to the editor, which grows and shrinks with its text."""
+        editor = self._editor
+        if editor is None:
+            return
+        height = card_height(
+            self._cfg, int(editor.cget("height")) + self._label_top, self._check_height
+        )
+        if height != int(self._card_canvas.cget("height")):
+            self._card_canvas.config(height=height)
 
     def _pack_main(self, widget: tk.Widget) -> None:
-        """Pack the label or editor, before the delete button when it shows (it stays last)."""
+        """Pack the label or editor, before the delete button when it shows (it stays last).
+
+        The editor has a fixed width (the label's wrap width), so it doesn't fill the row.
+        """
+        widget.pack(
+            side="left",
+            anchor="nw",
+            pady=(self._label_top, 0),
+            fill="x" if widget is self._label else "none",
+            expand=widget is self._label,
+        )
         if self._delete_visible:
-            widget.pack(side="left", fill="x", expand=True, before=self._delete_btn)
-        else:
-            widget.pack(side="left", fill="x", expand=True)
+            widget.pack_configure(before=self._delete_btn)
 
     # ── Hover ────────────────────────────────
 
@@ -498,7 +557,7 @@ class TaskItem(tk.Frame):
         return self._is_hovered
 
     def _show_delete_btn(self) -> None:
-        if not self._delete_visible:
+        if not self._delete_visible and self._editor is None:
             self._delete_btn.pack(side="right", padx=(self._cfg.spacing.sm, 0))
             self._delete_visible = True
 
@@ -613,7 +672,7 @@ class TaskItem(tk.Frame):
         flush every pending idle task in the app.
         """
         return (
-            max(self._label.winfo_reqheight(), self._check.winfo_reqheight())
+            max(self._label.winfo_reqheight() + self._label_top, self._check_height)
             + 2 * self._cfg.settings.item_padding_y
         )
 
@@ -624,8 +683,13 @@ class TaskItem(tk.Frame):
             return False
         self._wrap_width = wrap
         self._label.config(wraplength=wrap)
+        if self._editor is not None:
+            # The window was resized while editing: the editor keeps its width
+            # until it closes, and the card keeps fitting it.
+            self._fit_editor()
+            return False
         height = card_height(
-            self._cfg, self._label.winfo_reqheight(), self._check.winfo_reqheight()
+            self._cfg, self._label.winfo_reqheight() + self._label_top, self._check_height
         )
         if height == int(self._card_canvas.cget("height")):
             return False
@@ -725,6 +789,10 @@ class RowHeights:
         self._button_width = button.winfo_reqwidth()
         button.destroy()
         self._check_size = cfg.settings.checkbox_size
+        check_top, self._label_top = first_line_offsets(
+            TextMetrics.of(self._label, cfg.fonts.body), self._check_size
+        )
+        self._check_height = self._check_size + check_top
         self._wrap = -1
         self._cache: dict[tuple[str, bool], int] = {}
 
@@ -741,6 +809,8 @@ class RowHeights:
         if height is None:
             font = self._cfg.fonts.body_strike if completed else self._cfg.fonts.body
             self._label.config(text=text, font=font)
-            height = card_height(self._cfg, self._label.winfo_reqheight(), self._check_size)
+            height = card_height(
+                self._cfg, self._label.winfo_reqheight() + self._label_top, self._check_height
+            )
             self._cache[key] = height
         return height
