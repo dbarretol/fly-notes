@@ -121,6 +121,7 @@ def test_main_builds_the_app_reports_config_problems_and_shows_the_window(monkey
             calls.append(("problems", problems))
 
     exit_hooks = []
+    monkeypatch.setattr(__main__, "migrate_source_data", lambda paths: ([], []))
     monkeypatch.setattr(__main__, "_configure_logging", lambda: None)
     monkeypatch.setattr(__main__, "_configure_platform", lambda: None)
     monkeypatch.setattr(__main__, "load_config", load_config)
@@ -142,3 +143,30 @@ def test_main_builds_the_app_reports_config_problems_and_shows_the_window(monkey
     ]
     # The instance lock is released and pending saves are flushed at exit.
     assert len(exit_hooks) == 2
+
+
+def test_main_logs_the_data_it_moved_out_of_the_project_folder(monkeypatch, caplog):
+    """The move into .data/ (#99) runs before logging exists, so main logs its result."""
+
+    class Stop(Exception):
+        pass
+
+    def load_config(problems):
+        raise Stop
+
+    order = []
+    monkeypatch.setattr(
+        __main__,
+        "migrate_source_data",
+        lambda paths: order.append("migrate") or (["tasks.json", "state.json"], ["config.json"]),
+    )
+    monkeypatch.setattr(__main__, "_configure_logging", lambda: order.append("logging"))
+    monkeypatch.setattr(__main__, "_configure_platform", lambda: None)
+    monkeypatch.setattr(__main__, "load_config", load_config)
+
+    with caplog.at_level(logging.INFO, logger=__main__.__name__), pytest.raises(Stop):
+        __main__.main()
+
+    assert order == ["migrate", "logging"]
+    assert "Moved tasks.json, state.json from the project folder" in caplog.text
+    assert "Could not move config.json" in caplog.text

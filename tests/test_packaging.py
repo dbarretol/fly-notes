@@ -33,3 +33,18 @@ def test_every_subpackage_is_found_by_the_build():
 def test_build_spec_and_license_are_present():
     assert (ROOT / "packaging" / "FlyNotes.spec").is_file()
     assert (ROOT / "LICENSE").read_text(encoding="utf-8").startswith("MIT License")
+
+
+def test_build_spec_uses_the_package_entry_script_and_icon():
+    """The spec builds from fly_notes/__main__.py and the packaged icon (#100)."""
+    spec = (ROOT / "packaging" / "FlyNotes.spec").read_text(encoding="utf-8")
+    assert "ROOT / 'fly_notes' / '__main__.py'" in spec
+    assert "ROOT / 'fly_notes' / 'assets' / 'fly_notes.ico'" in spec
+    assert (ROOT / "fly_notes" / "__main__.py").is_file()
+    assert (ROOT / "fly_notes" / "assets" / "fly_notes.ico").is_file()
+    assert not (ROOT / "main.py").exists()
+
+
+def test_icon_is_declared_as_package_data():
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["tool"]["setuptools"]["package-data"]["fly_notes"] == ["assets/*.ico"]
