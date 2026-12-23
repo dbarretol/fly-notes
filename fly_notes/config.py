@@ -12,6 +12,7 @@ import copy
 import json
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -394,7 +395,8 @@ def _validate_settings(settings: dict[str, Any]) -> None:
         if key in settings and not isinstance(settings[key], bool):
             raise ValueError(f"settings.{key}: must be true or false, got {settings[key]!r}")
 
-    if "theme" in settings and settings["theme"] not in THEMES:
+    theme = settings.get("theme", "light")
+    if "theme" in settings and (not isinstance(theme, str) or theme not in THEMES):
         raise ValueError(
             f"settings.theme: must be one of {', '.join(map(repr, THEMES))}, "
             f"got {settings['theme']!r}"
@@ -682,14 +684,19 @@ def default_config(
 def load_config(
     config_file: Path = CONFIG_FILE,
     paths: AppPaths = APP_PATHS,
+    problems: list[str] | None = None,
 ) -> AppConfig:
     """Read *config_file* over the defaults and validate the result.
 
-    Unknown keys are ignored with a warning. If the file can't be parsed or
-    a value is invalid, the defaults are used. A relative ``tasks_file`` is
-    taken from the data folder.
+    Unknown keys are ignored with a warning. An invalid value is replaced with
+    its default and the rest of the file is kept; a pair of settings that
+    contradict each other both go back to their defaults. If the file can't be
+    parsed, or its root is not an object, every setting uses its default.
+    Each problem is logged and, when *problems* is given, appended to it so
+    the UI can show it. A relative ``tasks_file`` is taken from the data folder.
     """
     data = copy.deepcopy(DEFAULT_CONFIG)
+    found: list[str] = []
     if not config_file.exists():
         logger.info("No user config at %s — using defaults", config_file)
     else:
@@ -697,15 +704,16 @@ def load_config(
             with open(config_file, encoding="utf-8") as fh:
                 user_cfg = json.load(fh)
             if not isinstance(user_cfg, dict):
-                raise TypeError(f"Config root must be a dict, got {type(user_cfg).__name__}")
-            # The preset goes first, so colours set in the file override it.
-            _apply_theme(data, _requested_theme(user_cfg))
-            _deep_merge(data, user_cfg)
-            _validate_structure(data)
+                raise TypeError(f"the root must be an object, got {type(user_cfg).__name__}")
+        except (OSError, ValueError, TypeError) as exc:
+            found.append(f"The file could not be read, so every setting uses its default: {exc}")
+        else:
+            data = _merge_user_config(user_cfg, found)
             logger.info("User config loaded from %s", config_file)
-        except Exception as exc:
-            logger.warning("Bad config — falling back to defaults: %s", exc)
-            data = copy.deepcopy(DEFAULT_CONFIG)
+    for problem in found:
+        logger.warning("Bad config value in %s: %s", config_file, problem)
+    if problems is not None:
+        problems.extend(found)
     _validate_contrast(data["colors"])
 
     settings = data["settings"]
@@ -714,11 +722,28 @@ def load_config(
     return AppConfig.from_dict(data)
 
 
+def _merge_user_config(user_cfg: dict[str, Any], problems: list[str]) -> dict[str, Any]:
+    """The defaults with *user_cfg* merged in, each invalid value put back to its default."""
+    # The preset goes first, so colours set in the file override it.
+    defaults = copy.deepcopy(DEFAULT_CONFIG)
+    _apply_theme(defaults, _requested_theme(user_cfg))
+    data = copy.deepcopy(defaults)
+    sections: dict[str, Any] = {}
+    for section, value in user_cfg.items():
+        if section in data and not isinstance(value, dict):
+            problems.append(f"{section}: must be an object like {{...}}, got {value!r}")
+        else:
+            sections[section] = value
+    _deep_merge(data, sections)
+    _repair_values(data, defaults, problems)
+    return data
+
+
 def _requested_theme(user_cfg: dict[str, Any]) -> str:
+    """The theme the file asks for; an invalid one is reported by ``_repair_values``."""
     settings = user_cfg.get("settings")
     theme = settings.get("theme", "light") if isinstance(settings, dict) else "light"
-    _validate_settings({"theme": theme})
-    return theme
+    return theme if isinstance(theme, str) and theme in THEMES else "light"
 
 
 def _apply_theme(data: dict[str, Any], theme: str) -> None:
@@ -728,14 +753,47 @@ def _apply_theme(data: dict[str, Any], theme: str) -> None:
     data["settings"]["theme"] = theme
 
 
+_SECTION_VALIDATORS: dict[str, Callable[[dict[str, Any]], None]] = {
+    "colors": _validate_colors,
+    "transparency": _validate_transparency,
+    "settings": _validate_settings,
+    "spacing": _validate_spacing,
+    "fonts": _validate_fonts,
+    "shortcuts": _validate_shortcuts,
+    "strings": _validate_strings,
+}
+
+# Keys checked against each other once each is valid on its own: (section, lower, upper).
+_CROSS_KEY_PAIRS = (
+    ("settings", "min_width", "default_width"),
+    ("settings", "min_height", "default_height"),
+    ("transparency", "inactive", "active"),
+)
+
+
 def _validate_structure(data: dict[str, Any]) -> None:
-    _validate_colors(data["colors"])
-    _validate_transparency(data["transparency"])
-    _validate_settings(data["settings"])
-    _validate_spacing(data["spacing"])
-    _validate_fonts(data["fonts"])
-    _validate_shortcuts(data["shortcuts"])
-    _validate_strings(data["strings"])
+    for section, validate in _SECTION_VALIDATORS.items():
+        validate(data[section])
+
+
+def _repair_values(data: dict[str, Any], defaults: dict[str, Any], problems: list[str]) -> None:
+    """Put each invalid value in *data* back to its value in *defaults*, noting why."""
+    for section, validate in _SECTION_VALIDATORS.items():
+        values = data[section]
+        for key, value in values.items():
+            try:
+                validate({key: value})
+            except ValueError as exc:
+                problems.append(str(exc))
+                values[key] = copy.deepcopy(defaults[section][key])
+    for section, lower, upper in _CROSS_KEY_PAIRS:
+        values = data[section]
+        try:
+            _SECTION_VALIDATORS[section]({lower: values[lower], upper: values[upper]})
+        except ValueError as exc:
+            problems.append(f"{exc}; both use their defaults")
+            values[lower] = defaults[section][lower]
+            values[upper] = defaults[section][upper]
 
 
 def _deep_merge(base: dict, override: dict) -> dict:

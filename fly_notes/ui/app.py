@@ -40,6 +40,19 @@ logger = logging.getLogger(__name__)
 
 # How often the running instance checks whether a second launch asked it to show.
 _ACTIVATION_POLL_MS = 300
+# Problems listed in the config dialog; the rest are counted (all of them are in the log).
+_MAX_CONFIG_PROBLEMS_SHOWN = 8
+
+
+def config_problems_message(problems: list[str]) -> str:
+    """The dialog text for values in ``config.json`` that were not used."""
+    shown = problems[:_MAX_CONFIG_PROBLEMS_SHOWN]
+    lines = [f"• {problem}" for problem in shown]
+    if len(problems) > len(shown):
+        lines.append(f"…and {len(problems) - len(shown)} more.")
+    return "Some of config.json could not be used, so the defaults apply there:\n\n" + "\n".join(
+        lines
+    )
 
 
 class TkScheduler:
@@ -498,6 +511,11 @@ class FlyNotesApp:
 
     def _on_window_resize(self, new_width: int) -> None:
         self._task_list.update_canvas_width(new_width)
+
+    def report_config_problems(self, problems: list[str]) -> None:
+        """Tell the user which values in ``config.json`` were not used, if any (#115)."""
+        if problems:
+            self._show_error_later(config_problems_message(problems))
 
     def _show_error_later(self, message: str) -> None:
         """Show an error dialog once the event loop is idle.

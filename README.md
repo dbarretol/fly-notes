@@ -237,10 +237,15 @@ Set `settings.checkbox_round` to `false` for square checkboxes.
 A mistake can't break the app:
 
 - Unknown keys are ignored, and a warning is logged.
-- An invalid value makes Fly Notes ignore the whole file and use the defaults. That includes a
-  malformed color, a size or limit of `0`, `true` where a number is expected, a font size that
-  is not a whole number, `min_width` above `default_width` (or the same for heights), an
-  unfocused opacity above the focused one, and a `theme` other than `"light"` or `"dark"`.
+- An invalid value is replaced with its default, and the rest of the file still applies. That
+  includes a malformed color, a size or limit of `0`, `true` where a number is expected, a font
+  size that is not a whole number, and a `theme` other than `"light"` or `"dark"` (the light
+  colors are used then).
+- Two values that contradict each other both go back to their defaults: `min_width` above
+  `default_width` (or the same for heights), and an unfocused opacity above the focused one.
+- A file that is not valid JSON, or that is not an object, is ignored, and every setting uses
+  its default.
+- After startup, a dialog lists the values that were not used.
 - A shortcut Tk doesn't understand falls back to its default; the other settings still apply.
 - A color pair with poor contrast (below the WCAG ratio) only logs a warning.
 

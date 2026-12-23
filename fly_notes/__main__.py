@@ -47,7 +47,8 @@ def main() -> None:
     _configure_platform()
     log = logging.getLogger(__name__)
 
-    cfg = load_config()
+    config_problems: list[str] = []
+    cfg = load_config(problems=config_problems)
 
     # One instance per tasks file: a second launch brings the first to the front.
     guard = SingleInstance(instance_key(cfg.settings.tasks_file))
@@ -65,6 +66,7 @@ def main() -> None:
     log.info("Fly Notes %s starting", __version__)
     app = FlyNotesApp(root, cfg)
     app.listen_for_activation(guard.show_requested)
+    app.report_config_problems(config_problems)
     # Safety net: persist any change still waiting on the save debounce if the
     # process exits by a path that bypasses the app's close handler.
     atexit.register(app.manager.flush)

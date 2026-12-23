@@ -15,7 +15,7 @@ import pytest
 from fly_notes.model.store import TaskManager
 from fly_notes.platform.window_state import Rect, WindowGeometry
 from fly_notes.ui import app as fly_notes_app
-from fly_notes.ui.app import FlyNotesApp, TkScheduler
+from fly_notes.ui.app import FlyNotesApp, TkScheduler, config_problems_message
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView
 
@@ -719,3 +719,26 @@ def test_window_has_a_thin_border_in_window_border(app_window, cfg):
     FlyNotesApp(app_window, cfg)
     assert int(app_window.cget("highlightthickness")) == 1
     assert app_window.cget("highlightbackground") == cfg.colors.window_border
+
+
+# -- Config problems (#115) --
+
+
+def test_config_problems_message_lists_each_problem():
+    message = config_problems_message(["spacing.md: bad", "fonts.body: bad"])
+    assert "config.json" in message
+    assert "• spacing.md: bad\n• fonts.body: bad" in message
+
+
+def test_config_problems_message_counts_the_ones_it_leaves_out():
+    message = config_problems_message([f"problem {i}" for i in range(11)])
+    assert "• problem 7" in message and "problem 8" not in message
+    assert message.endswith("…and 3 more.")
+
+
+def test_report_config_problems_shows_a_dialog_only_when_there_are_problems():
+    shown = []
+    fake = types.SimpleNamespace(_show_error_later=shown.append)
+    FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), [])
+    FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), ["colors.header_bg: bad"])
+    assert len(shown) == 1 and "colors.header_bg: bad" in shown[0]

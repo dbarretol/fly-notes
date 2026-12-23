@@ -115,7 +115,7 @@ def test_main_exits_without_a_window_when_already_running(
         raise AssertionError("a second instance must not create a window")
 
     monkeypatch.setattr(__main__, "SingleInstance", Taken)
-    monkeypatch.setattr(__main__, "load_config", lambda: default_config(tmp_path / "t.json"))
+    monkeypatch.setattr(__main__, "load_config", lambda **_: default_config(tmp_path / "t.json"))
     monkeypatch.setattr(__main__, "_configure_logging", lambda: None)
     monkeypatch.setattr(__main__, "_configure_platform", lambda: None)
     monkeypatch.setattr(__main__.tk, "Tk", no_window)
