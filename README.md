@@ -15,7 +15,7 @@ dependencies, and ships as a single `.exe`.
 
 <p align="center">
   <img src="docs/images/fly-notes.png" width="330"
-       alt="Fly Notes window, pale yellow like a sticky note: a header with the always-on-top pin, the new-task field, a 'To do' section with four tasks (one wrapping onto two lines), a 'Done' section with two struck-through tasks, and a footer reading '2 of 6 done' with a 'Clear completed' link">
+       alt="Fly Notes window, warm paper with a yellow header band and ink-blue check marks: a header with the always-on-top pin, the new-task field, a 'To do' section with four tasks (one wrapping onto two lines), a 'Done' section with two struck-through tasks, and a footer reading '2 of 6 done' with a 'Clear completed' link">
 </p>
 
 ## Contents
@@ -68,8 +68,9 @@ dependencies, and ships as a single `.exe`.
 
 **Configurable**
 
-- A sticky-note look by default (pale yellow, flat task rows) and an optional
-  [dark theme](docs/configuration.md#dark-theme).
+- A paper-and-ink look by default (warm paper, a yellow header band, one ink-blue accent and
+  flat task rows) and an optional [dark theme](docs/configuration.md#dark-theme) in graphite
+  and yellow.
 - Colors, transparency, spacing, fonts, shortcuts, behavior and every UI string can be
   overridden with an optional `config.json`.
 
