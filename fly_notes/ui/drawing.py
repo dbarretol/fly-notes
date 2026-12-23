@@ -125,6 +125,12 @@ def recolor_rounded_rect(
     canvas.itemconfigure(rect.border, outline=outline, width=width)
 
 
+def is_transparent_hex(color: str) -> bool:
+    """Whether *color* is an ``#RRGGBBAA`` colour with an alpha of 0 (nothing to draw)."""
+    digits = color.lstrip("#")
+    return len(digits) == 8 and digits[6:].lower() == "00"
+
+
 def blend_alpha_hex(rgba_hex: str, background_hex: str) -> str:
     """Flatten an ``#RRGGBBAA`` colour onto an opaque background.
 

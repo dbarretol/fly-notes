@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Resizing the window with many tasks takes about a quarter less time with 300 tasks. The
+  shadow behind each task row is no longer drawn when `shadow_color` is fully transparent, as
+  in both themes, so rows are 2 px shorter. Clearing completed tasks, "Show N more" and the
+  checkbox hover also do less work. ([#97])
 - One invalid value in `config.json` no longer discards the whole file: only that value goes
   back to its default, and the theme and the other settings still apply. A pair of values that
   contradict each other (such as `min_width` above `default_width`) both go back to their
@@ -311,6 +315,7 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
 [#92]: https://github.com/dbarretol/fly-notes/issues/92
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
+[#97]: https://github.com/dbarretol/fly-notes/issues/97
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
 [#112]: https://github.com/dbarretol/fly-notes/issues/112

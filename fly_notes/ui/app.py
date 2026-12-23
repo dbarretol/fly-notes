@@ -442,8 +442,7 @@ class FlyNotesApp:
         count = self.manager.clear_completed()
         if count == 0:
             return
-        for task_id in done:
-            self._task_list.remove_task(task_id)
+        self._task_list.remove_tasks(done)
         self._refresh_ui()
         self._footer.show_undo(self._cfg.string("undo_cleared", count=count))
 
