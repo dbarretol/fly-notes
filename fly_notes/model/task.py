@@ -39,7 +39,8 @@ class Task:
 
         Text is converted to a string and cut to ``MAX_TEXT_LENGTH``. A missing
         or blank id, or one that is not a string, is replaced with a new one.
-        ``completed`` is read as a boolean.
+        ``completed`` is read only when it is a real boolean; other values
+        become false with a warning.
 
         Raises ``TypeError`` if *raw* is not a dict.
         """
@@ -55,4 +56,9 @@ class Task:
         if not isinstance(task_id, str) or not task_id.strip():
             task_id = new_task_id()
 
-        return cls(id=task_id, text=text, completed=bool(raw.get("completed", False)))
+        completed = raw.get("completed", False)
+        if not isinstance(completed, bool):
+            logger.warning("Task completed value %r is not a boolean; treating as false", completed)
+            completed = False
+
+        return cls(id=task_id, text=text, completed=completed)

@@ -32,9 +32,11 @@ def test_from_dict_round_trips_to_dict():
 
 
 def test_from_dict_normalises_values():
-    task = Task.from_dict({"text": "Hello", "completed": "True"})
+    task = Task.from_dict({"text": "Hello", "completed": True})
     assert task.text == "Hello"
     assert task.completed is True
+    assert Task.from_dict({"text": "Hello", "completed": "false"}).completed is False
+    assert Task.from_dict({"text": "Hello", "completed": 1}).completed is False
     assert isinstance(task.id, str) and task.id
 
     assert Task.from_dict({"id": "x", "text": 42}).text == "42"
