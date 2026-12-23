@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import copy_metadata
 
-# Paths are relative to the project root, not to the directory PyInstaller is run from.
-ROOT = Path(SPECPATH).resolve().parent.parent
+# Paths are taken from the project root, whatever directory PyInstaller is run from.
+ROOT = Path(SPECPATH).resolve().parent  # SPECPATH is the folder of this spec: packaging/
 ICON = ROOT / 'assets' / 'fly_notes.ico'
 
 a = Analysis(
