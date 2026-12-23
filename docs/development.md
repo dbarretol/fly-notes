@@ -35,6 +35,7 @@ fly-notes/
 │   │   ├── entry.py           # New-task input
 │   │   ├── task_list.py       # Scrollable, grouped list of rows
 │   │   ├── task_item.py       # One task row
+│   │   ├── inline_editor.py   # Wrapping editor shown while a task is edited
 │   │   ├── checkbox.py        # Canvas-drawn checkbox
 │   │   ├── footer.py          # Status, "Clear completed", undo notice
 │   │   ├── link.py            # Text link (footer, "Show N more")
