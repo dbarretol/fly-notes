@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fly Notes writes a log file, `fly-notes.log`, in the data folder. The `.exe` has no
   console, so its warnings and errors used to be lost. The file stays under about
   256 KB, keeps two older copies, and never contains the text of your tasks. ([#92])
+- Each release comes with a signed build provenance attestation for `FlyNotes.exe`.
+  `gh attestation verify FlyNotes.exe -R dbarretol/fly-notes` checks that the file was built by
+  the repository's release workflow from the tagged commit. ([#90])
 
 ### Changed
 
@@ -329,6 +332,7 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#85]: https://github.com/dbarretol/fly-notes/issues/85
 [#86]: https://github.com/dbarretol/fly-notes/issues/86
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
+[#90]: https://github.com/dbarretol/fly-notes/issues/90
 [#92]: https://github.com/dbarretol/fly-notes/issues/92
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
 [#97]: https://github.com/dbarretol/fly-notes/issues/97

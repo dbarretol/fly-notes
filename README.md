@@ -93,6 +93,14 @@ dependencies, and ships as a single `.exe`.
 > ```powershell
 > (Get-FileHash .\FlyNotes.exe -Algorithm SHA256).Hash
 > ```
+>
+> Each release also carries a signed [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds).
+> With the [GitHub CLI](https://cli.github.com/), this checks that the file was built by this
+> repository's release workflow:
+>
+> ```powershell
+> gh attestation verify .\FlyNotes.exe -R dbarretol/fly-notes
+> ```
 
 ### Option B: run from source
 
