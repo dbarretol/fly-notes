@@ -176,7 +176,8 @@ poetry.toml
 pyrightconfig.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python
-# Local user data (never commit)
+# Local user data (never commit). From source, the app keeps it in .data/.
+.data/
 tasks.json
 tasks.json.bak
 tasks.corrupt-*.json
