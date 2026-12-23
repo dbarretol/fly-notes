@@ -16,6 +16,7 @@ from fly_notes.model.store import TaskManager
 from fly_notes.platform.window_state import Rect, WindowGeometry
 from fly_notes.ui import app as fly_notes_app
 from fly_notes.ui.app import FlyNotesApp, TkScheduler, config_problems_message
+from fly_notes.ui.icons import button_face
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView
 
@@ -357,18 +358,24 @@ def _topmost(win):
     return bool(int(win.attributes("-topmost")))
 
 
+def _pin_face(app, key):
+    """What the header's pin button shows for *key* (an icon where the font is installed)."""
+    return button_face(app._cfg, app._header, key, app._cfg.fonts.header)[0]
+
+
 def test_pin_button_toggles_always_on_top(app_window, tmp_path, monkeypatch, cfg):
     app = FlyNotesApp(app_window, cfg)
     try:
         assert app.always_on_top
         assert _topmost(app_window)
-        assert app._header.pin_text == cfg.string("btn_pin_on")
+        assert app._header.pin_text == _pin_face(app, "btn_pin_on")
 
         app._header._pin_btn.invoke()
         assert not app.always_on_top
         assert not _topmost(app_window)
         assert not app.window_ctrl.always_on_top  # restoring from the taskbar keeps it off
-        assert app._header.pin_text == cfg.string("btn_pin_off")
+        assert app._header.pin_text == _pin_face(app, "btn_pin_off")
+        assert _pin_face(app, "btn_pin_on") != _pin_face(app, "btn_pin_off")
 
         app.toggle_always_on_top()  # what Ctrl+T calls
         assert app.always_on_top
@@ -399,7 +406,7 @@ def test_always_on_top_choice_is_remembered(app_window, root, tmp_path, monkeypa
         app2 = FlyNotesApp(second, cfg)
         assert not app2.always_on_top
         assert not _topmost(second)
-        assert app2._header.pin_text == cfg.string("btn_pin_off")
+        assert app2._header.pin_text == _pin_face(app2, "btn_pin_off")
         app2._on_close()
     finally:
         if second.winfo_exists():
