@@ -205,10 +205,18 @@ class TaskItem(tk.Frame):
         Both values are placeholders: once the parent's geometry manager
         allocates the row's real width, ``_on_canvas_configure`` wraps the
         label to it and resizes the card to the wrapped text's height.
+
+        The content frame's own requested size is still 1x1 here (Tk computes
+        it at idle time), so it is added up from the children instead of
+        flushing the app's idle queue once per row.
         """
-        self._content.update_idletasks()
-        content_w = self._content.winfo_reqwidth()
-        content_h = self._content.winfo_reqheight()
+        content_w = (
+            self._check.winfo_reqwidth()
+            + self._cfg.spacing.md
+            + self._label.winfo_reqwidth()
+            + 2 * self._cfg.settings.item_padding_x
+        )
+        content_h = self._content_req_height()
         span = 2 * self._radius + self._shadow_px
         self._card_canvas.config(width=content_w + span, height=content_h + span)
         self._card_canvas.itemconfigure(self._content_win, width=content_w)
@@ -556,6 +564,17 @@ class TaskItem(tk.Frame):
         )
         return max(_MIN_WRAP_WIDTH, content_width - reserved)
 
+    def _content_req_height(self) -> int:
+        """Height the content frame needs, computed from its children.
+
+        Used instead of update_idletasks() + winfo_reqheight(), which would
+        flush every pending idle task in the app.
+        """
+        return (
+            max(self._label.winfo_reqheight(), self._check.winfo_reqheight())
+            + 2 * self._cfg.settings.item_padding_y
+        )
+
     def _apply_wrap(self, content_width: int) -> bool:
         """Wrap the label to *content_width*; return True if the card height changed."""
         wrap = self._label_wrap_width(content_width)
@@ -563,13 +582,7 @@ class TaskItem(tk.Frame):
             return False
         self._wrap_width = wrap
         self._label.config(wraplength=wrap)
-        # Computed from the children instead of update_idletasks(), which
-        # would flush every pending idle task in the app from inside an event.
-        content_h = (
-            max(self._label.winfo_reqheight(), self._check.winfo_reqheight())
-            + 2 * self._cfg.settings.item_padding_y
-        )
-        height = content_h + 2 * self._radius + self._shadow_px
+        height = self._content_req_height() + 2 * self._radius + self._shadow_px
         if height == int(self._card_canvas.cget("height")):
             return False
         self._card_canvas.config(height=height)
