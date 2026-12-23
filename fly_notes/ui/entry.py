@@ -61,7 +61,7 @@ class TaskEntryBar(tk.Frame):
             self._box,
             bg=self._cfg.colors.entry_bg,
             fg=self._cfg.colors.text_placeholder,
-            insertbackground=self._cfg.colors.text_primary,
+            insertbackground=self._cfg.colors.border_focus,
             font=self._cfg.fonts.body,
             bd=0,
             highlightthickness=0,
