@@ -114,3 +114,9 @@ The [`release.yml`](../.github/workflows/release.yml) workflow then checks that 
 `main`, matches the version in `pyproject.toml` and has a `CHANGELOG.md` section. It runs the
 tests, builds `FlyNotes.exe` and publishes a GitHub Release with the `.exe`, its SHA-256 file
 and that section as notes ([`scripts/release_notes.py`](../scripts/release_notes.py)).
+
+It runs as two jobs. `build` checks, tests and builds with a read-only token and no cache.
+`publish`, the only job allowed to write, runs no project code: it checks the checksum, adds a
+[build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds)
+for `FlyNotes.exe` and creates the release. Actions in both workflows are pinned by commit SHA,
+with the version in a comment; Dependabot keeps them up to date.

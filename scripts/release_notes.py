@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO_URL = "https://github.com/dbarretol/fly-notes"
+REPO = REPO_URL.removeprefix("https://github.com/")
 
 
 class ReleaseError(Exception):
@@ -70,6 +71,8 @@ def release_notes(tag: str, sha256: str, changelog: str, version: str) -> str:
         "`FlyNotes.exe`: a single file for Windows, with nothing to install. It is not "
         "code-signed, so SmartScreen may warn the first time (**More info → Run anyway**).",
         f"SHA-256: `{sha256}`",
+        "To check that it was built by this repository's release workflow, run "
+        f"`gh attestation verify FlyNotes.exe -R {REPO}` with the GitHub CLI.",
     ]
     previous = previous_version(changelog, version)
     if previous:
