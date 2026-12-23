@@ -17,6 +17,7 @@ from typing import Any
 
 from ..config import AppConfig
 from ..paths import APP_PATHS
+from .window_frame import round_corners
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +158,15 @@ class WindowController:
         self._proxy_programmatic: bool = False
         self._proxy = self._create_taskbar_proxy()
         self._apply_icon()
+
+        # Windows 11: rounded corners and a shadow (#143). Asked on every map,
+        # since restoring sets overrideredirect again and Tk may make a new frame.
+        self.root.bind("<Map>", self._on_map, add="+")
+
+    def _on_map(self, event: tk.Event) -> None:
+        # A toplevel's bindings also see its children's events.
+        if event.widget is self.root:
+            round_corners(self.root)
 
     @staticmethod
     def _warn_if_unsupported_platform() -> None:

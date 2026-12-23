@@ -23,6 +23,7 @@ from .drawing import (
     move_rounded_rect,
     recolor_rounded_rect,
 )
+from .icons import button_face
 from .inline_editor import InlineEditor
 
 # Never wrap narrower than this, so a tiny window doesn't stack one word per line.
@@ -264,9 +265,13 @@ class TaskItem(tk.Frame):
         self._editor: InlineEditor | None = None
 
         # ── Delete button (hidden by default) ──
+        # A trash can, not the ✕ that closes the app (#140).
+        delete_text, delete_font = button_face(
+            self._cfg, self, "btn_delete", self._cfg.fonts.footer
+        )
         self._delete_btn = tk.Button(
             self._content,
-            text=self._cfg.string("btn_close"),
+            text=delete_text,
             command=self._handle_delete,
             bg=self._card_fill,
             fg=self._cfg.colors.text_secondary,
@@ -274,7 +279,7 @@ class TaskItem(tk.Frame):
             activebackground=self._cfg.colors.btn_danger_hover,
             activeforeground=self._cfg.colors.text_on_danger,
             cursor="hand2",
-            font=self._cfg.fonts.footer,
+            font=delete_font,
             width=2,
             relief="flat",
             takefocus=True,
@@ -778,10 +783,11 @@ class RowHeights:
         self._cfg = cfg
         # Never packed: Tk works out a label's requested size when it is configured.
         self._label = tk.Label(master, anchor="w", justify="left")
+        text, font = button_face(cfg, master, "btn_delete", cfg.fonts.footer)
         button = tk.Button(
             master,
-            text=cfg.string("btn_close"),
-            font=cfg.fonts.footer,
+            text=text,
+            font=font,
             width=2,
             bd=0,
             relief="flat",

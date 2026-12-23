@@ -120,7 +120,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "strings": {
         "app_title": "Fly Notes",
         "entry_placeholder": "Add a new task…",
-        "clear_completed": "Clear completed ({count})",
+        # The counts are in the footer badge only (#141); "{count}" still works here.
+        "clear_completed": "Clear completed",
         "clear_completed_zero": "Clear completed",
         "empty_state": "No tasks yet — type above to start!",
         "confirm_delete_title": "Delete Task",
@@ -128,8 +129,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "undo_deleted": "Task deleted",
         "undo_cleared": "{count} completed task(s) cleared",
         "undo_action": "Undo",
-        "section_pending": "To do ({count})",
-        "section_completed": "Done ({count})",
+        "section_pending": "To do",
+        "section_completed": "Done",
         "more_hidden": "Show {count} more",
         "more_hidden_paged": "Show {count} more (of {hidden})",
         "badge_format": "{done} of {total} done",
@@ -138,5 +139,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Header pin: filled while the window stays on top, outlined when it doesn't.
         "btn_pin_on": "▲",
         "btn_pin_off": "△",
+        # Row delete button. These five button texts are drawn as icons where an
+        # icon font is installed, unless config.json changes them (ui/icons.py).
+        "btn_delete": "✕",
     },
 }
