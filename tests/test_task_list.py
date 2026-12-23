@@ -5,7 +5,7 @@ import tkinter as tk
 
 import pytest
 
-from fly_notes.config import _CONTRAST_PAIRS
+from fly_notes.config import _CONTRAST_PAIRS, default_config
 from fly_notes.model.store import TaskManager
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView
@@ -128,6 +128,40 @@ def test_scrollbar_activates_when_content_exceeds_visible_height(root, cfg):
         for w in widgets:
             w.destroy()
         task_list.destroy()
+    finally:
+        win.destroy()
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_more_below_hint_is_visible_against_the_background(root, tmp_path, theme):
+    """Regression for #84: the hint took the (fully transparent) shadow_color,
+    so it had the same colour as the list background in both themes."""
+    cfg = default_config(tasks_file=tmp_path / "tasks.json", theme=theme)
+    task_list = TaskListView(root, cfg)
+    try:
+        hint = task_list._bottom_shadow.cget("bg").lower()
+        assert hint != cfg.colors.content_bg.lower()
+    finally:
+        task_list.destroy()
+
+
+def test_more_below_hint_shows_only_while_rows_are_below(root, cfg):
+    win = tk.Toplevel(root)
+    try:
+        win.geometry("320x150+0+0")
+        task_list = TaskListView(win, cfg)
+        task_list.pack(fill="both", expand=True)
+        for i in range(20):
+            task_list.add_widget(
+                TaskItem(task_list.inner_frame, cfg, task_id=str(i), text=f"Task {i}")
+            )
+        task_list.repack()
+        win.update()
+        assert task_list._bottom_shadow.winfo_manager() == "place"
+
+        task_list._canvas.yview_moveto(1.0)
+        win.update()
+        assert task_list._bottom_shadow.winfo_manager() == ""
     finally:
         win.destroy()
 

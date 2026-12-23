@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An 8-digit color (`#RRGGBBAA`) in `config.json` no longer stops the app from starting. Only
   `shadow_color` accepts an alpha channel; in any other key it is rejected like any invalid
   value, and the defaults are used. ([#83])
+- The strip at the bottom of the list that shows there are more tasks below is visible again, in
+  both themes. Since 1.1.0 it had the same color as the background; it now uses
+  `separator_color`. ([#84])
 - Two tasks with the same id in `tasks.json` no longer send every action to the first of them:
   the repeated id is replaced with a new one when the file is loaded, and you are told. A
   `completed` value that is not `true` or `false` (such as `"false"`) now counts as not
@@ -272,6 +275,7 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#77]: https://github.com/dbarretol/fly-notes/issues/77
 [#79]: https://github.com/dbarretol/fly-notes/issues/79
 [#83]: https://github.com/dbarretol/fly-notes/issues/83
+[#84]: https://github.com/dbarretol/fly-notes/issues/84
 [#85]: https://github.com/dbarretol/fly-notes/issues/85
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
