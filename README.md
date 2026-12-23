@@ -35,7 +35,7 @@ dependencies, and ships as a single `.exe`.
 
 **A window that floats, not one that gets in the way**
 
-- Borderless widget that stays **always on top** by default. The header pin (`▲`/`△`) or
+- Borderless widget that stays **always on top** by default. The pin in the header or
   `Ctrl+T` turns this off and on, and the choice is remembered.
 - **Fades** to a translucent state shortly after it loses focus, and comes back fully opaque
   when you return.
@@ -50,8 +50,8 @@ dependencies, and ships as a single `.exe`.
 **Tasks**
 
 - Type and press `Enter` to add a task. Long tasks wrap onto several lines.
-- Tick the checkbox to complete a task. Completed tasks move to their own **Completed**
-  section, struck through.
+- Tick the checkbox to complete a task. Completed tasks move to their own **Done**
+  section, struck through, and the footer shows your progress ("2 of 6 done").
 - **Edit in place** by double-clicking a task (or pressing `F2`).
 - **Reorder** by dragging a task, or with `Alt+↑` / `Alt+↓`.
 - Delete one task, or **clear all completed** ones at once. Both can be **undone**, from the
@@ -221,6 +221,13 @@ uv run pytest
 
 Linting, the project layout, branches and pull requests, building the `.exe` and publishing a
 release are in [docs/development.md](docs/development.md).
+
+Every pull request runs lint, type checks and the tests on Windows in GitHub Actions, and
+`main` and `dev` only change through pull requests that pass them. Dependabot keeps the
+actions and development tools up to date and reports vulnerable dependencies, and CodeQL
+scans the Python code and the workflows.
+
+Bug reports and ideas are welcome as [issues](https://github.com/dbarretol/fly-notes/issues).
 
 ## Platform notes and limitations
 
