@@ -19,14 +19,16 @@ class CustomCheckbox(tk.Canvas):
     def __init__(
         self,
         master: tk.Misc,
+        *,
+        bg: str,
+        check_color: str,
+        border_color: str,
+        hover_color: str,
+        box_color: str,
+        mark_color: str,
         size: int = 18,
         checked: bool = False,
         command: Callable[[], None] | None = None,
-        bg: str = "#FFFFFF",
-        check_color: str = "#B35C00",
-        border_color: str = "#B0977A",
-        hover_color: str = "#FFF0E0",
-        box_color: str = "#FFFFFF",
         round_box: bool = False,
         **kwargs,
     ) -> None:
@@ -48,6 +50,7 @@ class CustomCheckbox(tk.Canvas):
         self._border_color = border_color
         self._hover_color = hover_color
         self._box_color = box_color
+        self._mark_color = mark_color
         self._is_hovered = False
         self._round = round_box
 
@@ -122,7 +125,7 @@ class CustomCheckbox(tk.Canvas):
                 cy,
                 cx - 1,
                 cy + 3,
-                fill="white",
+                fill=self._mark_color,
                 width=cw,
                 capstyle="round",
             )
@@ -131,7 +134,7 @@ class CustomCheckbox(tk.Canvas):
                 cy + 3,
                 cx + 5,
                 cy - 4,
-                fill="white",
+                fill=self._mark_color,
                 width=cw,
                 capstyle="round",
             )
