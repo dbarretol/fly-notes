@@ -6,7 +6,6 @@ import types
 from pathlib import Path
 from typing import cast
 
-from fly_notes.config import ICON_PATH
 from fly_notes.platform import window_controller as window_controller_module
 from fly_notes.platform.window_controller import WindowController
 
@@ -52,8 +51,8 @@ def test_icon_path_resolves_to_an_existing_bundled_asset():
     """Regression for 'no window icon': the .ico referenced by
     WindowController/packaging/FlyNotes.spec must actually exist in the repo, not
     just be a path computed on faith."""
-    assert ICON_PATH.exists()
-    assert ICON_PATH.suffix == ".ico"
+    assert window_controller_module.ICON_PATH.exists()
+    assert window_controller_module.ICON_PATH.suffix == ".ico"
 
 
 def test_window_controller_applies_icon_to_root_and_proxy_without_raising(root, cfg):

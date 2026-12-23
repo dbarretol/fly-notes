@@ -5,7 +5,8 @@ import tkinter as tk
 
 import pytest
 
-from fly_notes.config import _CONTRAST_PAIRS, default_config
+from fly_notes.config import default_config
+from fly_notes.config.validation import _CONTRAST_PAIRS
 from fly_notes.model.store import TaskManager
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from fly_notes.config import _validate_settings
+from fly_notes.config.validation import _validate_settings
 from fly_notes.paths import APP_DIR_NAME, resolve_paths
 
 

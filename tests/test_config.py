@@ -2,17 +2,32 @@ import copy
 import dataclasses
 import json
 import logging
+import typing
 
 import pytest
 
 from fly_notes import config as config_module
 from fly_notes.colors import contrast_ratio
 from fly_notes.config import (
-    _CONTRAST_PAIRS,
     DARK_COLORS,
     DEFAULT_CONFIG,
     THEMES,
-    _deep_merge,
+    Colors,
+    Fonts,
+    Settings,
+    Shortcuts,
+    Spacing,
+    Strings,
+    Transparency,
+    default_config,
+    load_config,
+)
+from fly_notes.config.loader import _deep_merge
+from fly_notes.config.validation import (
+    _BOOL_SETTINGS,
+    _CONTRAST_PAIRS,
+    _NON_NEGATIVE_INT_SETTINGS,
+    _POSITIVE_INT_SETTINGS,
     _validate_colors,
     _validate_fonts,
     _validate_settings,
@@ -21,8 +36,6 @@ from fly_notes.config import (
     _validate_strings,
     _validate_structure,
     _validate_transparency,
-    default_config,
-    load_config,
 )
 from fly_notes.paths import AppPaths
 
@@ -463,3 +476,40 @@ def test_shadow_color_keeps_its_eight_digit_alpha(tmp_path):
     config_file = _write(tmp_path / "config.json", {"colors": {"shadow_color": "#00000080"}})
     cfg = load_config(config_file, _paths(tmp_path))
     assert cfg.colors.shadow_color == "#00000080"
+
+
+# ── One schema (#96) ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("section", "model"),
+    [
+        ("colors", Colors),
+        ("transparency", Transparency),
+        ("spacing", Spacing),
+        ("settings", Settings),
+        ("fonts", Fonts),
+        ("shortcuts", Shortcuts),
+        ("strings", Strings),
+    ],
+)
+def test_each_section_default_has_exactly_its_dataclass_fields(section, model):
+    assert set(DEFAULT_CONFIG[section]) == {f.name for f in dataclasses.fields(model)}
+
+
+def test_every_setting_is_checked_by_type():
+    """Adding a setting to Settings without a check would let any value through."""
+    hints = typing.get_type_hints(Settings)
+    ints = set(_POSITIVE_INT_SETTINGS) | set(_NON_NEGATIVE_INT_SETTINGS)
+    bools = set(_BOOL_SETTINGS)
+    checked_apart = {"theme", "tasks_file"}
+    assert not ints & bools
+    for name, hint in hints.items():
+        if name in checked_apart:
+            assert hint is str, name
+        elif hint is bool:
+            assert name in bools, name
+        else:
+            assert hint is int, name
+            assert name in ints, name
+    assert ints | bools | checked_apart == set(hints)
