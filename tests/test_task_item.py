@@ -492,17 +492,47 @@ def test_focus_ring_is_recoloured_in_place(root, cfg):
         win.destroy()
 
 
-def test_a_new_size_redraws_the_card(root, cfg):
+def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
     win, item = _drawn_item(root, cfg)
     try:
-        before = item._card
+        canvas = item._card_canvas
+        items = canvas.find_withtag("card")
+        card, shadow = item._card, item._shadow
+        assert card is not None and shadow is not None
         w, h = item._card_size
-        item._redraw_card(w + 40, h)
-        after = item._card
-        assert after is not None and after is not before
-        assert item._card_size == (w + 40, h)
-        x1, _, x2, _ = item._card_canvas.coords(after.border)
-        assert x2 - x1 == w + 40 - item._shadow_px
+        item._redraw_card(w + 40, h + 10)
+
+        assert canvas.find_withtag("card") == items
+        assert item._card is card and item._shadow is shadow
+        assert item._card_size == (w + 40, h + 10)
+        off, r = item._shadow_px, item._radius
+        assert canvas.coords(card.border) == [0, 0, w + 40 - off, h + 10 - off]
+        assert canvas.coords(shadow.border) == [off, off, w + 40, h + 10]
+        # Bottom-right corner arc and the horizontal body follow the new size.
+        assert canvas.coords(card.corners[3]) == [
+            w + 40 - off - 2 * r,
+            h + 10 - off - 2 * r,
+            w + 40 - off,
+            h + 10 - off,
+        ]
+        assert canvas.coords(card.body[1]) == [0, r, w + 40 - off, h + 10 - off - r]
+    finally:
+        win.destroy()
+
+
+def test_a_resized_card_matches_a_freshly_drawn_one(root, cfg):
+    """Moving the items gives the same geometry as drawing them at that size."""
+    win, item = _drawn_item(root, cfg)
+    try:
+        w, h = item._card_size
+        item._redraw_card(w + 25, h + 7)
+        moved = [item._card_canvas.coords(i) for i in item._card_canvas.find_withtag("card")]
+
+        item._card_canvas.delete("card")
+        item._card = item._shadow = None
+        item._redraw_card(w + 25, h + 7)
+        fresh = [item._card_canvas.coords(i) for i in item._card_canvas.find_withtag("card")]
+        assert moved == fresh
     finally:
         win.destroy()
 
