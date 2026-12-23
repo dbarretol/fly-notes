@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `entry_bg` and `text_placeholder` on `entry_bg`, matching the keys added in 1.1.0. ([#87])
 - The resize grips along the header now use the header color, so they no longer draw a
   lighter frame around it. ([#98])
+- Resizing the window with many tasks is much faster: with 100 tasks, a quick drag that used to
+  take seconds to catch up now follows the pointer. ([#112])
 
 ### Changed
 
@@ -275,3 +277,4 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
+[#112]: https://github.com/dbarretol/fly-notes/issues/112
