@@ -1,3 +1,4 @@
+import logging
 import sys
 import uuid
 
@@ -86,7 +87,17 @@ def test_guard_is_a_no_op_without_the_windows_api(key):
     guard.release()
 
 
-def test_main_exits_without_a_window_when_already_running(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("notified", "level", "message"),
+    [
+        (True, logging.INFO, "Fly Notes is already running; brought it to the front"),
+        (False, logging.WARNING, "Fly Notes is already running; could not bring it to the front"),
+    ],
+    ids=["notification-sent", "notification-failed"],
+)
+def test_main_exits_without_a_window_when_already_running(
+    monkeypatch, tmp_path, caplog, notified, level, message
+):
     calls = []
 
     class Taken:
@@ -98,7 +109,7 @@ def test_main_exits_without_a_window_when_already_running(monkeypatch, tmp_path)
 
         def notify_existing(self):
             calls.append("notify")
-            return True
+            return notified
 
     def no_window(*args, **kwargs):
         raise AssertionError("a second instance must not create a window")
@@ -108,5 +119,7 @@ def test_main_exits_without_a_window_when_already_running(monkeypatch, tmp_path)
     monkeypatch.setattr(__main__, "_configure_logging", lambda: None)
     monkeypatch.setattr(__main__, "_configure_platform", lambda: None)
     monkeypatch.setattr(__main__.tk, "Tk", no_window)
-    __main__.main()
+    with caplog.at_level(logging.INFO, logger=__main__.__name__):
+        __main__.main()
     assert calls == ["notify"]
+    assert (__main__.__name__, level, message) in caplog.record_tuples
