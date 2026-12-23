@@ -153,6 +153,7 @@ class TaskItem(tk.Frame):
             border_color=self._cfg.colors.checkbox_border,
             hover_color=self._cfg.colors.checkbox_hover_bg,
             box_color=self._cfg.colors.checkbox_bg,
+            mark_color=self._cfg.colors.checkbox_mark,
             round_box=self._cfg.settings.checkbox_round,
         )
         self._check.pack(side="left", padx=(0, self._cfg.spacing.md))
@@ -182,7 +183,7 @@ class TaskItem(tk.Frame):
             fg=self._cfg.colors.text_secondary,
             bd=0,
             activebackground=self._cfg.colors.btn_danger_hover,
-            activeforeground="#FFFFFF",
+            activeforeground=self._cfg.colors.text_on_danger,
             cursor="hand2",
             font=self._cfg.fonts.footer,
             width=2,
@@ -400,7 +401,9 @@ class TaskItem(tk.Frame):
 
     def _on_delete_btn_enter(self, event: tk.Event | None = None) -> None:
         self._is_hovered = True
-        self._delete_btn.config(bg=self._cfg.colors.btn_danger_bg, fg="#FFFFFF")
+        self._delete_btn.config(
+            bg=self._cfg.colors.btn_danger_bg, fg=self._cfg.colors.text_on_danger
+        )
 
     def _on_delete_btn_leave(self, event: tk.Event | None = None) -> None:
         bg = self._current_base_bg()

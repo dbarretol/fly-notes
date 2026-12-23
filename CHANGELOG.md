@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New color keys `text_on_danger`, for the ✕ of the delete and close buttons on their red
+  background, and `checkbox_mark`, for the check mark. Both were fixed at white and still default
+  to it. The contrast validation checks them too. ([#87])
+
 ### Fixed
 
 - An 8-digit color (`#RRGGBBAA`) in `config.json` no longer stops the app from starting. Only

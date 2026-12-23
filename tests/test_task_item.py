@@ -444,6 +444,31 @@ def test_pressed_delete_button_uses_btn_danger_hover(root, cfg):
     item.destroy()
 
 
+# ── Colours that used to be hard-coded (#87) ──
+
+
+def test_delete_button_glyph_uses_text_on_danger(root, cfg):
+    cfg = dataclasses.replace(cfg, colors=dataclasses.replace(cfg.colors, text_on_danger="#123456"))
+    item = TaskItem(root, cfg, task_id="1", text="Task")
+    try:
+        assert item._delete_btn.cget("activeforeground") == "#123456"
+        item._on_delete_btn_enter()
+        assert item._delete_btn.cget("fg") == "#123456"
+    finally:
+        item.destroy()
+
+
+def test_check_mark_uses_checkbox_mark(root, cfg):
+    cfg = dataclasses.replace(cfg, colors=dataclasses.replace(cfg.colors, checkbox_mark="#123456"))
+    item = TaskItem(root, cfg, task_id="1", text="Task", completed=True)
+    try:
+        lines = [i for i in item._check.find_all() if item._check.type(i) == "line"]
+        assert lines
+        assert {item._check.itemcget(i, "fill") for i in lines} == {"#123456"}
+    finally:
+        item.destroy()
+
+
 # ── Building rows without flushing (#113) ─────
 
 

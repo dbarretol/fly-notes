@@ -51,7 +51,7 @@ class HeaderBar(tk.Frame):
             fg=self._cfg.colors.header_icon,
             bd=0,
             activebackground=self._cfg.colors.btn_close_hover_bg,
-            activeforeground="#FFFFFF",
+            activeforeground=self._cfg.colors.text_on_danger,
             padx=self._cfg.spacing.lg,
             font=self._cfg.fonts.header,
             cursor="hand2",
@@ -60,7 +60,9 @@ class HeaderBar(tk.Frame):
         self._close_btn.pack(side="right", fill="y")
         self._close_btn.bind(
             "<Enter>",
-            lambda e: self._close_btn.config(bg=self._cfg.colors.btn_close_hover_bg, fg="#FFFFFF"),
+            lambda e: self._close_btn.config(
+                bg=self._cfg.colors.btn_close_hover_bg, fg=self._cfg.colors.text_on_danger
+            ),
         )
         self._close_btn.bind(
             "<Leave>",
