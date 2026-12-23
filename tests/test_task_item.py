@@ -98,7 +98,7 @@ def test_task_item_card_canvas_gets_real_size_and_draws_rounded_shapes(root, cfg
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         assert item._card_canvas.winfo_width() > 1
         assert item._card_canvas.winfo_height() > 1
@@ -115,7 +115,7 @@ def test_task_item_hover_and_status_change_update_card_fill(root, cfg):
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         assert item._card_fill == cfg.colors.item_bg
 
@@ -140,7 +140,7 @@ def test_task_item_drag_active_toggles_outline_without_error(root, cfg):
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         item.set_drag_active(True)
         assert item._drag_active is True
@@ -417,7 +417,7 @@ def test_focused_row_draws_a_focus_ring(root, cfg):
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         def outlines():
             return {
@@ -444,6 +444,34 @@ def test_pressed_delete_button_uses_btn_danger_hover(root, cfg):
     item.destroy()
 
 
+# ── Building rows without flushing (#113) ─────
+
+
+def test_building_a_row_does_not_flush_the_idle_queue(root, cfg, monkeypatch):
+    calls = []
+    monkeypatch.setattr(tk.Misc, "update_idletasks", lambda self: calls.append(self))
+    item = TaskItem(root, cfg, task_id="1", text="Sample task")
+    try:
+        assert calls == []
+    finally:
+        item.destroy()
+
+
+def test_initial_card_size_matches_the_laid_out_content(root, cfg):
+    """The placeholder size, added up from the children, is what Tk computes."""
+    for text in ("Short", LONG_TEXT):
+        item = TaskItem(root, cfg, task_id="1", text=text)
+        try:
+            width = int(item._card_canvas.cget("width"))
+            height = int(item._card_canvas.cget("height"))
+            item._content.update_idletasks()
+            span = 2 * item._radius + item._shadow_px
+            assert width == item._content.winfo_reqwidth() + span
+            assert height == item._content.winfo_reqheight() + span
+        finally:
+            item.destroy()
+
+
 # ── Cheap card redraws (#27) ──────────────────
 
 
@@ -452,7 +480,7 @@ def _drawn_item(root, cfg):
     win.geometry("320x100+0+0")
     item = TaskItem(win, cfg, task_id="1", text="Sample task")
     item.pack(fill="x")
-    win.update_idletasks()
+    win.update()
     assert item._card is not None, "the card should be drawn once the row has a size"
     return win, item
 
