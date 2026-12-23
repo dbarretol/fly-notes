@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from .colors import contrast_ratio, is_hex_color
 from .paths import APP_PATHS, AppPaths
 
 logger = logging.getLogger(__name__)
@@ -239,34 +240,6 @@ _KNOWN_KEYS = _known_keys()
 # ──────────────────────────────────────────────
 
 
-def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
-    """Convert a hex colour (#RGB, #RRGGBB, #RRGGBBAA) to (r, g, b).
-    Alpha channel is stripped if present."""
-    h = hex_color.lstrip("#")
-    if len(h) == 3:
-        h = "".join(c * 2 for c in h)
-    elif len(h) == 8:
-        h = h[:6]  # Strip alpha channel explicitly
-    if len(h) != 6:
-        raise ValueError(f"Cannot parse colour: {hex_color!r}")
-    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-
-
-def _relative_luminance(r: int, g: int, b: int) -> float:
-    def _ch(c: int) -> float:
-        s = c / 255.0
-        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
-
-    return 0.2126 * _ch(r) + 0.7152 * _ch(g) + 0.0722 * _ch(b)
-
-
-def _contrast_ratio(fg: str, bg: str) -> float:
-    l1 = _relative_luminance(*_hex_to_rgb(fg))
-    l2 = _relative_luminance(*_hex_to_rgb(bg))
-    lighter, darker = max(l1, l2), min(l1, l2)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
 _CONTRAST_PAIRS: list[tuple[str, str, float]] = [
     ("text_primary", "item_bg", 4.5),
     ("text_completed", "item_bg_completed", 4.5),
@@ -287,25 +260,12 @@ _CONTRAST_PAIRS: list[tuple[str, str, float]] = [
 ]
 
 
-def _is_color(value: Any) -> bool:
-    if not isinstance(value, str) or not value.startswith("#"):
-        return False
-    h = value.lstrip("#")
-    if len(h) not in (3, 6, 8):
-        return False
-    try:
-        int(h, 16)
-        return True
-    except ValueError:
-        return False
-
-
 def _validate_colors(colors: dict[str, str]) -> None:
     for key, val in colors.items():
         digits = val.lstrip("#") if isinstance(val, str) else ""
         # Tk accepts #RGB and #RRGGBB only. The alpha in #RRGGBBAA is blended in
         # Python for shadow_color, but no other colour key can use that form.
-        if not _is_color(val) or (len(digits) == 8 and key != "shadow_color"):
+        if not is_hex_color(val) or (len(digits) == 8 and key != "shadow_color"):
             raise ValueError(f"colors.{key}: '{val}' is not a valid hex colour")
 
 
@@ -318,19 +278,21 @@ def _validate_contrast(colors: dict[str, str]) -> None:
         if len(fg.lstrip("#")) == 8 or len(bg.lstrip("#")) == 8:
             continue
         try:
-            ratio = _contrast_ratio(fg, bg)
-            if ratio < min_ratio:
-                logger.warning(
-                    "WCAG contrast fail: %s (%s) on %s (%s) = %.2f:1 (need %.1f:1)",
-                    fg_key,
-                    fg,
-                    bg_key,
-                    bg,
-                    ratio,
-                    min_ratio,
-                )
-        except Exception:
-            pass
+            ratio = contrast_ratio(fg, bg)
+        except ValueError:
+            # _validate_colors rejects bad colours first, so this is a bug in the check.
+            logger.warning("Could not check the contrast of %s on %s", fg_key, bg_key)
+            continue
+        if ratio < min_ratio:
+            logger.warning(
+                "WCAG contrast fail: %s (%s) on %s (%s) = %.2f:1 (need %.1f:1)",
+                fg_key,
+                fg,
+                bg_key,
+                bg,
+                ratio,
+                min_ratio,
+            )
 
 
 def _is_int(value: Any) -> bool:

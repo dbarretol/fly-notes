@@ -9,6 +9,7 @@ only written by ``flush()``.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -86,25 +87,19 @@ class TaskManager:
     def completed_count(self) -> int:
         return sum(1 for t in self._tasks if t.completed)
 
-    @property
-    def pending_count(self) -> int:
-        return len(self._tasks) - sum(1 for t in self._tasks if t.completed)
-
     def task_by_id(self, task_id: str) -> Task | None:
-        for t in self._tasks:
-            if t.id == task_id:
-                return t
-        return None
+        idx = self._find_index(task_id)
+        return None if idx is None else self._tasks[idx]
 
     def index_of(self, task_id: str) -> int:
         """Return the current index of *task_id*.
 
         Raises ``ValueError`` if not found.
         """
-        for i, t in enumerate(self._tasks):
-            if t.id == task_id:
-                return i
-        raise ValueError(f"Task id '{task_id}' not found")
+        idx = self._find_index(task_id)
+        if idx is None:
+            raise ValueError(f"Task id '{task_id}' not found")
+        return idx
 
     # ── CRUD ─────────────────────────────────
 
@@ -183,6 +178,12 @@ class TaskManager:
 
     @property
     def can_undo(self) -> bool:
+        """Whether ``undo()`` has something to restore.
+
+        The app doesn't read it (the footer shows its undo link from the
+        deletes themselves); it is kept so tests can check the undo stack
+        without reaching into it.
+        """
         return bool(self._undo_stack)
 
     def undo(self) -> list[Task]:
@@ -258,10 +259,8 @@ class TaskManager:
                 os.replace(tmp_path, self.tasks_file)
                 logger.debug("Tasks saved to %s", self.tasks_file)
             except BaseException:
-                try:
+                with contextlib.suppress(OSError):
                     os.unlink(tmp_path)
-                except OSError:
-                    pass
                 raise
         except Exception as exc:
             msg = f"Error saving tasks: {exc}"

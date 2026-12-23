@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from ..config import AppConfig
+from .link import LinkLabel
 from .task_item import BoolValue, RowHeights, TaskItem
 
 # Options of one ``pack()`` call.
@@ -15,6 +16,10 @@ PackOptions = dict[str, Any]
 # Rows are laid out this far above and below the view, as a share of its height,
 # so scrolling a little shows rows that are already there.
 _BUFFER_SHARE = 0.5
+# Height of the strip at the bottom that says more tasks are below.
+_MORE_BELOW_HINT_PX = 3
+# Windows reports one notch of the mouse wheel as a delta of 120.
+_WHEEL_DELTA = 120
 
 
 class LazyRow:
@@ -111,7 +116,7 @@ class TaskListView(tk.Frame):
         self._bottom_shadow = tk.Frame(
             self,
             bg=self._cfg.colors.separator_color,
-            height=3,
+            height=_MORE_BELOW_HINT_PX,
             bd=0,
             highlightthickness=0,
         )
@@ -172,11 +177,6 @@ class TaskListView(tk.Frame):
     def task_widgets(self) -> list[TaskItem]:
         """The rows built so far, in insertion order (rows never shown are not built)."""
         return [r for r in self._rows if isinstance(r, TaskItem)]
-
-    @property
-    def row_count(self) -> int:
-        """How many tasks the list holds, built or not."""
-        return len(self._rows)
 
     def visual_order(self) -> list[Row]:
         """Return rows in the order they are rendered (hidden ones included, last).
@@ -262,10 +262,10 @@ class TaskListView(tk.Frame):
         return self._inner
 
     def add_widget(self, widget: TaskItem, index: int | None = None) -> None:
-        """Add *widget* at *index* of the insertion order (the end by default).
+        """Add the built *widget* at *index* of the insertion order (the end by default).
 
-        The insertion order mirrors the TaskManager's list, so a restored task
-        is inserted at its model index.
+        The app adds every row with ``add_lazy``; tests use this to add rows
+        they built themselves.
         """
         self._insert_row(widget, index)
         widget.bind_scroll(self._on_mousewheel)
@@ -363,7 +363,7 @@ class TaskListView(tk.Frame):
             return self._cfg.string("more_hidden_paged", count=page, hidden=hidden_count)
         return self._cfg.string("more_hidden", count=page)
 
-    def _make_show_more_link(self) -> tk.Label:
+    def _make_show_more_link(self) -> LinkLabel:
         """The "Show N more" link under the list, for rows past the cap.
 
         Deliberately not routed through _make_section_label: this is a
@@ -371,26 +371,13 @@ class TaskListView(tk.Frame):
         plain footer-sized link styling rather than the semibold
         section-header treatment.
         """
-        link = tk.Label(
+        link = LinkLabel(
             self._inner,
-            fg=self._cfg.colors.link_color,
+            self._cfg,
+            command=self.show_more,
             bg=self._cfg.colors.content_bg,
-            font=self._cfg.fonts.footer,
+            focusable=True,
             anchor="w",
-            cursor="hand2",
-            takefocus=True,
-            highlightthickness=1,
-            highlightbackground=self._cfg.colors.content_bg,
-            highlightcolor=self._cfg.colors.border_focus,
-        )
-        underline = (*self._cfg.fonts.footer[:2], "underline")
-        link.bind("<Button-1>", lambda _: self.show_more())
-        link.bind("<Return>", lambda _: self.show_more())
-        link.bind("<space>", lambda _: self.show_more())
-        link.bind("<Enter>", lambda _: link.config(fg=self._cfg.colors.link_hover, font=underline))
-        link.bind(
-            "<Leave>",
-            lambda _: link.config(fg=self._cfg.colors.link_color, font=self._cfg.fonts.footer),
         )
         link.bind("<MouseWheel>", self._on_mousewheel)
         return link
@@ -630,7 +617,7 @@ class TaskListView(tk.Frame):
         elif event.num == 5:
             delta = 1
         else:
-            delta = int(-1 * (event.delta / 120))
+            delta = int(-1 * (event.delta / _WHEEL_DELTA))
         self._canvas.yview_scroll(delta, "units")
 
 

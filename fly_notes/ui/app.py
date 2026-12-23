@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import tkinter as tk
 from collections.abc import Callable
@@ -33,7 +34,7 @@ from ..platform.window_state import (
 from .entry import TaskEntryBar
 from .footer import FooterBar
 from .header import HeaderBar
-from .task_item import TaskItem
+from .task_item import RowCallbacks, TaskItem
 from .task_list import Row, TaskListView
 
 logger = logging.getLogger(__name__)
@@ -65,10 +66,9 @@ class TkScheduler:
         return self._widget.after(delay_ms, callback)
 
     def cancel(self, handle: object) -> None:
-        try:
+        # The window may already be gone (e.g. the atexit flush after closing).
+        with contextlib.suppress(tk.TclError):
             self._widget.after_cancel(str(handle))
-        except tk.TclError:
-            pass  # The window is already gone (e.g. the atexit flush after closing).
 
 
 class FlyNotesApp:
@@ -90,6 +90,17 @@ class FlyNotesApp:
         self.root.attributes("-alpha", self._cfg.transparency.active)
         self._fade_after_id: str | None = None
         self._activation_after_id: str | None = None
+        # What every task row reports back to the app.
+        self._row_callbacks = RowCallbacks(
+            on_status_change=self._toggle_task,
+            on_delete=self._delete_task,
+            on_drag_start=self._start_reorder,
+            on_drag_do=self._do_reorder,
+            on_drag_stop=self._stop_reorder,
+            on_text_change=self._change_task_text,
+            on_navigate=self._navigate_from,
+            on_move=self._move_task,
+        )
 
         # Data
         self.manager = TaskManager(
@@ -327,14 +338,7 @@ class FlyNotesApp:
             task_id=task.id,
             text=task.text,
             completed=task.completed,
-            on_status_change=self._toggle_task,
-            on_delete=self._delete_task,
-            on_drag_start=self._start_reorder,
-            on_drag_do=self._do_reorder,
-            on_drag_stop=self._stop_reorder,
-            on_text_change=self._change_task_text,
-            on_navigate=self._navigate_from,
-            on_move=self._move_task,
+            callbacks=self._row_callbacks,
         )
 
     def _delete_task(self, item: TaskItem) -> None:

@@ -42,76 +42,54 @@ class HeaderBar(tk.Frame):
         )
         self._title_lbl.pack(side="left", padx=self._cfg.spacing.lg, pady=self._cfg.spacing.md)
 
-        # Close
-        self._close_btn = tk.Button(
-            self,
-            text=self._cfg.string("btn_close"),
-            command=on_close,
-            bg=self._cfg.colors.header_bg,
-            fg=self._cfg.colors.header_icon,
-            bd=0,
-            activebackground=self._cfg.colors.btn_close_hover_bg,
-            activeforeground=self._cfg.colors.text_on_danger,
-            padx=self._cfg.spacing.lg,
-            font=self._cfg.fonts.header,
-            cursor="hand2",
-            relief="flat",
+        colors = self._cfg.colors
+        # Packed from the right: close, then minimize, then the pin.
+        self._close_btn = self._make_button(
+            self._cfg.string("btn_close"),
+            on_close,
+            hover_bg=colors.btn_close_hover_bg,
+            hover_fg=colors.text_on_danger,
         )
-        self._close_btn.pack(side="right", fill="y")
-        self._close_btn.bind(
-            "<Enter>",
-            lambda e: self._close_btn.config(
-                bg=self._cfg.colors.btn_close_hover_bg, fg=self._cfg.colors.text_on_danger
-            ),
+        self._min_btn = self._make_button(
+            self._cfg.string("btn_minimize"), on_minimize, hover_bg=colors.btn_header_hover_bg
         )
-        self._close_btn.bind(
-            "<Leave>",
-            lambda e: self._close_btn.config(
-                bg=self._cfg.colors.header_bg, fg=self._cfg.colors.header_icon
-            ),
-        )
-
-        # Minimize
-        self._min_btn = tk.Button(
-            self,
-            text=self._cfg.string("btn_minimize"),
-            command=on_minimize,
-            bg=self._cfg.colors.header_bg,
-            fg=self._cfg.colors.header_icon,
-            bd=0,
-            activebackground=self._cfg.colors.btn_header_hover_bg,
-            activeforeground=self._cfg.colors.header_icon,
-            padx=self._cfg.spacing.lg,
-            font=self._cfg.fonts.header,
-            cursor="hand2",
-            relief="flat",
-        )
-        self._min_btn.pack(side="right", fill="y")
-        self._min_btn.bind(
-            "<Enter>", lambda e: self._min_btn.config(bg=self._cfg.colors.btn_header_hover_bg)
-        )
-        self._min_btn.bind("<Leave>", lambda e: self._min_btn.config(bg=self._cfg.colors.header_bg))
-
-        # Always-on-top pin
-        self._pin_btn = tk.Button(
-            self,
-            command=on_toggle_pin or "",
-            bg=self._cfg.colors.header_bg,
-            fg=self._cfg.colors.header_icon,
-            bd=0,
-            activebackground=self._cfg.colors.btn_header_hover_bg,
-            activeforeground=self._cfg.colors.header_icon,
+        self._pin_btn = self._make_button(
+            "",
+            on_toggle_pin or "",
+            hover_bg=colors.btn_header_hover_bg,
             padx=self._cfg.spacing.md,
+        )
+        self.set_pinned(pinned)
+
+    def _make_button(
+        self,
+        text: str,
+        command: Callable[[], None] | str,
+        hover_bg: str,
+        hover_fg: str | None = None,
+        padx: int | None = None,
+    ) -> tk.Button:
+        """A flat header button that takes *hover_bg* (and *hover_fg*) under the pointer."""
+        colors = self._cfg.colors
+        hover_fg = hover_fg or colors.header_icon
+        button = tk.Button(
+            self,
+            text=text,
+            command=command,
+            bg=colors.header_bg,
+            fg=colors.header_icon,
+            bd=0,
+            activebackground=hover_bg,
+            activeforeground=hover_fg,
+            padx=self._cfg.spacing.lg if padx is None else padx,
             font=self._cfg.fonts.header,
             cursor="hand2",
             relief="flat",
         )
-        self._pin_btn.pack(side="right", fill="y")
-        self._pin_btn.bind(
-            "<Enter>", lambda e: self._pin_btn.config(bg=self._cfg.colors.btn_header_hover_bg)
-        )
-        self._pin_btn.bind("<Leave>", lambda e: self._pin_btn.config(bg=self._cfg.colors.header_bg))
-        self.set_pinned(pinned)
+        button.pack(side="right", fill="y")
+        button.bind("<Enter>", lambda _e: button.config(bg=hover_bg, fg=hover_fg))
+        button.bind("<Leave>", lambda _e: button.config(bg=colors.header_bg, fg=colors.header_icon))
+        return button
 
     def set_pinned(self, pinned: bool) -> None:
         """Show whether the window currently stays on top."""

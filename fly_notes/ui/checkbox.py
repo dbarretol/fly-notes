@@ -7,6 +7,13 @@ from collections.abc import Callable
 
 from .drawing import RoundedRect, draw_rounded_rect, recolor_rounded_rect
 
+# Gap between the canvas edge and the box, so its border isn't clipped.
+_BOX_PAD = 2
+# Corner radius of the square box (when ``round_box`` is off).
+_BOX_RADIUS = 3
+# Stroke width of the check mark.
+_CHECK_WIDTH = 2.5
+
 
 class CustomCheckbox(tk.Canvas):
     """
@@ -54,10 +61,9 @@ class CustomCheckbox(tk.Canvas):
         self._is_hovered = False
         self._round = round_box
 
-        # Pre-compute geometry constants
-        self._pad = 2
-        self._radius = 3
-        self._check_width = 2.5
+        self._pad = _BOX_PAD
+        self._radius = _BOX_RADIUS
+        self._check_width = _CHECK_WIDTH
 
         self.bind("<Button-1>", self._on_click)
         self.bind("<Enter>", self._on_enter)
