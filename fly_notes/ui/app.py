@@ -310,7 +310,11 @@ class FlyNotesApp:
     def _add_task_row(self, task: Task, index: int | None = None) -> None:
         """Add *task* to the list; its row is built when it is first shown."""
         self._task_list.add_lazy(
-            task.id, task.completed, lambda: self._build_task_widget(task.id), index=index
+            task.id,
+            task.completed,
+            lambda: self._build_task_widget(task.id),
+            index=index,
+            text=task.text,
         )
 
     def _build_task_widget(self, task_id: str) -> TaskItem:
@@ -356,8 +360,8 @@ class FlyNotesApp:
 
     # ── Keyboard navigation ──────────────────
 
-    def _neighbour(self, item: TaskItem) -> TaskItem | None:
-        rows = self._task_list.packed_order()
+    def _neighbour(self, item: TaskItem) -> Row | None:
+        rows = self._task_list.shown_order()
         if item not in rows:
             return None
         i = rows.index(item)
@@ -365,12 +369,14 @@ class FlyNotesApp:
             return rows[i + 1]
         return rows[i - 1] if i > 0 else None
 
-    def _focus_task(self, item: TaskItem) -> None:
-        item.focus_row()
-        self._task_list.ensure_visible(item)
+    def _focus_task(self, row: Row) -> None:
+        """Scroll *row* into view (building it if needed) and give it keyboard focus."""
+        widget = self._task_list.ensure_visible(row)
+        if widget is not None:
+            widget.focus_row()
 
     def _focus_first_task(self) -> str | None:
-        rows = self._task_list.packed_order()
+        rows = self._task_list.shown_order()
         if not rows:
             return None
         self._focus_task(rows[0])
@@ -378,7 +384,7 @@ class FlyNotesApp:
 
     def _navigate_from(self, item: TaskItem, delta: int) -> None:
         """Up/Down on a row: focus the adjacent row; Up from the first goes to the entry."""
-        rows = self._task_list.packed_order()
+        rows = self._task_list.shown_order()
         if item not in rows:
             return
         target = rows.index(item) + delta

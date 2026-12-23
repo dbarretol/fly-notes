@@ -26,6 +26,37 @@ from .drawing import (
 
 # Never wrap narrower than this, so a tiny window doesn't stack one word per line.
 _MIN_WRAP_WIDTH = 60
+# Room the drop shadow takes along the bottom and right edges of a card.
+_SHADOW_PX = 2
+
+
+def shadow_px(cfg: AppConfig) -> int:
+    """How far the card's shadow sticks out; a fully transparent one gets no room."""
+    return 0 if is_transparent_hex(cfg.colors.shadow_color) else _SHADOW_PX
+
+
+def label_wrap_width(
+    cfg: AppConfig, content_width: int, check_width: int, button_width: int
+) -> int:
+    """Width the task text wraps at, inside a content frame *content_width* wide.
+
+    Room for the delete button is always reserved, so revealing it on hover
+    never re-wraps the text.
+    """
+    reserved = (
+        2 * cfg.settings.item_padding_x
+        + check_width
+        + cfg.spacing.md
+        + button_width
+        + cfg.spacing.sm
+    )
+    return max(_MIN_WRAP_WIDTH, content_width - reserved)
+
+
+def card_height(cfg: AppConfig, label_height: int, check_height: int) -> int:
+    """Height of a row's card around a label *label_height* tall."""
+    content = max(label_height, check_height) + 2 * cfg.settings.item_padding_y
+    return content + 2 * cfg.settings.border_radius + shadow_px(cfg)
 
 
 class BoolValue:
@@ -105,7 +136,7 @@ class TaskItem(tk.Frame):
         )
         self._radius = self._cfg.settings.border_radius
         # A fully transparent shadow (both presets) is neither drawn nor given room.
-        self._shadow_px = 0 if is_transparent_hex(self._cfg.colors.shadow_color) else 2
+        self._shadow_px = shadow_px(self._cfg)
         # shadow_color has an alpha channel Tk can't draw: flatten it once.
         self._shadow_fill = blend_alpha_hex(
             self._cfg.colors.shadow_color, self._cfg.colors.content_bg
@@ -559,19 +590,13 @@ class TaskItem(tk.Frame):
             self._redraw_card()
 
     def _label_wrap_width(self, content_width: int) -> int:
-        """Width available to the label inside a content frame *content_width* wide.
-
-        Room for the delete button is always reserved, so revealing it on
-        hover never re-wraps the text.
-        """
-        reserved = (
-            2 * self._cfg.settings.item_padding_x
-            + self._check.winfo_reqwidth()
-            + self._cfg.spacing.md
-            + self._delete_btn.winfo_reqwidth()
-            + self._cfg.spacing.sm
+        """Width available to the label inside a content frame *content_width* wide."""
+        return label_wrap_width(
+            self._cfg,
+            content_width,
+            self._check.winfo_reqwidth(),
+            self._delete_btn.winfo_reqwidth(),
         )
-        return max(_MIN_WRAP_WIDTH, content_width - reserved)
 
     def _content_req_height(self) -> int:
         """Height the content frame needs, computed from its children.
@@ -591,7 +616,9 @@ class TaskItem(tk.Frame):
             return False
         self._wrap_width = wrap
         self._label.config(wraplength=wrap)
-        height = self._content_req_height() + 2 * self._radius + self._shadow_px
+        height = card_height(
+            self._cfg, self._label.winfo_reqheight(), self._check.winfo_reqheight()
+        )
         if height == int(self._card_canvas.cget("height")):
             return False
         self._card_canvas.config(height=height)
@@ -663,3 +690,49 @@ class TaskItem(tk.Frame):
             self._card_size = (w, h)
         # Hover, focus, drag and status changes only change the colours.
         recolor_rounded_rect(self._card_canvas, self._card, self._card_fill, outline, outline_width)
+
+
+class RowHeights:
+    """The height a ``TaskItem`` takes, worked out from its text without building it.
+
+    The task list lays out only the rows near the view (#122) and stands in
+    for the others with spacers of their height. A hidden label and delete
+    button with the row's fonts give the same wrapped text height Tk gives
+    the real row, so a row that is built while scrolling doesn't move the
+    rows around it.
+    """
+
+    def __init__(self, master: tk.Misc, cfg: AppConfig) -> None:
+        self._cfg = cfg
+        # Never packed: Tk works out a label's requested size when it is configured.
+        self._label = tk.Label(master, anchor="w", justify="left")
+        button = tk.Button(
+            master,
+            text=cfg.string("btn_close"),
+            font=cfg.fonts.footer,
+            width=2,
+            bd=0,
+            relief="flat",
+        )
+        self._button_width = button.winfo_reqwidth()
+        button.destroy()
+        self._check_size = cfg.settings.checkbox_size
+        self._wrap = -1
+        self._cache: dict[tuple[str, bool], int] = {}
+
+    def card_height(self, text: str, completed: bool, row_width: int) -> int:
+        """Height of the row of *text* once laid out *row_width* pixels wide."""
+        content_width = max(1, row_width - 2 * self._cfg.settings.border_radius)
+        wrap = label_wrap_width(self._cfg, content_width, self._check_size, self._button_width)
+        if wrap != self._wrap:
+            self._wrap = wrap
+            self._cache.clear()
+            self._label.config(wraplength=wrap)
+        key = (text, completed)
+        height = self._cache.get(key)
+        if height is None:
+            font = self._cfg.fonts.body_strike if completed else self._cfg.fonts.body
+            self._label.config(text=text, font=font)
+            height = card_height(self._cfg, self._label.winfo_reqheight(), self._check_size)
+            self._cache[key] = height
+        return height
