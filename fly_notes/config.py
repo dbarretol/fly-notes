@@ -267,6 +267,9 @@ _CONTRAST_PAIRS: list[tuple[str, str, float]] = [
     ("text_secondary", "content_bg", 4.5),
     ("section_header", "content_bg", 4.5),
     ("text_placeholder", "item_bg", 3.0),
+    ("header_icon", "header_bg", 4.5),
+    ("text_primary", "entry_bg", 4.5),
+    ("text_placeholder", "entry_bg", 3.0),
     ("link_color", "footer_bg", 4.5),
     ("link_color", "content_bg", 4.5),  # "Show N more" link in the task list
     ("empty_state_fg", "content_bg", 3.0),
@@ -288,7 +291,10 @@ def _is_color(value: Any) -> bool:
 
 def _validate_colors(colors: dict[str, str]) -> None:
     for key, val in colors.items():
-        if not _is_color(val):
+        digits = val.lstrip("#") if isinstance(val, str) else ""
+        # Tk accepts #RGB and #RRGGBB only. The alpha in #RRGGBBAA is blended in
+        # Python for shadow_color, but no other colour key can use that form.
+        if not _is_color(val) or (len(digits) == 8 and key != "shadow_color"):
             raise ValueError(f"colors.{key}: '{val}' is not a valid hex colour")
 
 
