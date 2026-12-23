@@ -742,3 +742,36 @@ def test_report_config_problems_shows_a_dialog_only_when_there_are_problems():
     FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), [])
     FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), ["colors.header_bg: bad"])
     assert len(shown) == 1 and "colors.header_bg: bad" in shown[0]
+
+
+def test_keyboard_navigation_reaches_tasks_that_are_not_built_yet(app_window, cfg, monkeypatch):
+    tasks = [
+        {
+            "id": f"t{i}",
+            "text": f"Task {i}",
+            "completed": False,
+            "created_at": "2026-01-01T00:00:00",
+        }
+        for i in range(80)
+    ]
+    app = _app_with_tasks(app_window, cfg, tasks)
+    try:
+        built = {w.task_id for w in app._task_list.task_widgets}
+        assert "t79" not in built
+        focused = []
+        monkeypatch.setattr(app, "_focus_task", focused.append)
+
+        last_built = app._task_list.packed_order()[-1]
+        app._navigate_from(last_built, 1)
+        next_id = f"t{int(last_built.task_id[1:]) + 1}"
+        assert [r.task_id for r in focused] == [next_id]
+
+        monkeypatch.undo()
+        # Scrolling needs a window that is shown.
+        app_window.deiconify()
+        app_window.update()
+        target = app._task_list.shown_order()[79]
+        app._focus_task(target)
+        assert "t79" in {w.task_id for w in app._task_list.packed_order()}
+    finally:
+        app._on_close()

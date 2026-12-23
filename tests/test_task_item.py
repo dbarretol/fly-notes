@@ -5,9 +5,11 @@ import tkinter as tk
 import types
 from typing import cast
 
+import pytest
+
 from fly_notes.config import default_config
 from fly_notes.ui import task_item as task_item_module
-from fly_notes.ui.task_item import TaskItem
+from fly_notes.ui.task_item import RowHeights, TaskItem
 from fly_notes.ui.task_list import TaskListView
 
 # ── State, hover and drag callbacks ───────────
@@ -667,5 +669,35 @@ def test_a_different_item_border_draws_a_card_border(root, cfg):
         assert "#123456" in _card_outlines(item)
         item._on_enter()
         assert "#123456" in _card_outlines(item)
+    finally:
+        win.destroy()
+
+
+# ── Row heights without building the row (#122) ──
+
+
+@pytest.mark.parametrize("shadow", [False, True])
+@pytest.mark.parametrize("width", [220, 340, 520])
+def test_row_heights_match_the_built_row(root, cfg, width, shadow):
+    cfg = _with_shadow(cfg) if shadow else cfg
+    win = tk.Toplevel(root)
+    try:
+        win.geometry(f"{width}x600+0+0")
+        canvas = tk.Canvas(win, highlightthickness=0, bd=0)
+        canvas.pack(fill="both", expand=True)
+        inner = tk.Frame(canvas)
+        canvas.create_window((0, 0), window=inner, anchor="nw", width=width)
+        heights = RowHeights(win, cfg)
+        cases = [(text, done) for text in ("Short", LONG_TEXT, "x" * 90) for done in (False, True)]
+        items = [
+            TaskItem(inner, cfg, task_id=str(i), text=text, completed=done)
+            for i, (text, done) in enumerate(cases)
+        ]
+        for item in items:
+            item.pack(fill="x")
+        win.update()
+
+        for item, (text, done) in zip(items, cases, strict=True):
+            assert heights.card_height(text, done, width) == item.winfo_height(), (text, done)
     finally:
         win.destroy()
