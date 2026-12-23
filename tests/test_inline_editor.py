@@ -82,9 +82,9 @@ def test_text_is_cut_at_max_task_length(make_editor, cfg):
     assert editor.get() == "x" * 10
 
 
-def test_starts_as_tall_as_the_label_lines(make_editor):
-    editor, _ = make_editor(LONG_TEXT, lines=4, wrap_width=10_000)
-    # One line of text in a wide editor: it shrinks once laid out.
+def test_starting_lines_are_corrected_once_laid_out(make_editor):
+    # Told the label had 4 lines, but "Short" fits on one: it shrinks once laid out.
+    editor, _ = make_editor("Short", lines=4)
     assert editor.line_count == 1
     assert int(editor.cget("height")) == 20 + 2 * 3
 
