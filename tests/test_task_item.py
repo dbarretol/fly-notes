@@ -9,7 +9,7 @@ import pytest
 
 from fly_notes.config import default_config
 from fly_notes.ui import task_item as task_item_module
-from fly_notes.ui.task_item import RowHeights, TaskItem
+from fly_notes.ui.task_item import RowCallbacks, RowHeights, TaskItem
 from fly_notes.ui.task_list import TaskListView
 
 # ── State, hover and drag callbacks ───────────
@@ -52,7 +52,11 @@ def test_task_item_drag_callbacks(root, cfg):
         stop_called = True
 
     item = TaskItem(
-        root, cfg, task_id="123", text="Drag Task", on_drag_start=on_start, on_drag_stop=on_stop
+        root,
+        cfg,
+        task_id="123",
+        text="Drag Task",
+        callbacks=RowCallbacks(on_drag_start=on_start, on_drag_stop=on_stop),
     )
 
     event = cast(tk.Event, types.SimpleNamespace(x_root=0, y_root=0))
@@ -292,7 +296,9 @@ def test_scroll_region_and_increment_follow_wrapped_rows(root, cfg):
 def _editable_item(root, cfg, text="Original", on_text_change=None):
     win = tk.Toplevel(root)
     win.geometry("320x120+0+0")
-    item = TaskItem(win, cfg, task_id="1", text=text, on_text_change=on_text_change)
+    item = TaskItem(
+        win, cfg, task_id="1", text=text, callbacks=RowCallbacks(on_text_change=on_text_change)
+    )
     item.pack(fill="x")
     win.update()
     return win, item
@@ -558,7 +564,8 @@ def _with_shadow(cfg):
 def test_a_transparent_shadow_is_neither_drawn_nor_given_room(root, cfg):
     win, item = _drawn_item(root, cfg)
     try:
-        assert item._shadow is None and item._shadow_px == 0
+        assert item._shadow is None
+        assert item._shadow_px == 0
     finally:
         win.destroy()
 
@@ -566,7 +573,8 @@ def test_a_transparent_shadow_is_neither_drawn_nor_given_room(root, cfg):
 def test_a_visible_shadow_is_drawn_behind_the_card(root, cfg):
     win, item = _drawn_item(root, _with_shadow(cfg))
     try:
-        assert item._shadow is not None and item._shadow_px == 2
+        assert item._shadow is not None
+        assert item._shadow_px == 2
         assert len(item._card_canvas.find_withtag("card")) == 14
     finally:
         win.destroy()
@@ -578,12 +586,14 @@ def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
         canvas = item._card_canvas
         items = canvas.find_withtag("card")
         card, shadow = item._card, item._shadow
-        assert card is not None and shadow is not None
+        assert card is not None
+        assert shadow is not None
         w, h = item._card_size
         item._redraw_card(w + 40, h + 10)
 
         assert canvas.find_withtag("card") == items
-        assert item._card is card and item._shadow is shadow
+        assert item._card is card
+        assert item._shadow is shadow
         assert item._card_size == (w + 40, h + 10)
         off, r = item._shadow_px, item._radius
         assert canvas.coords(card.border) == [0, 0, w + 40 - off, h + 10 - off]

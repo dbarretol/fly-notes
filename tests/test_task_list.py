@@ -5,7 +5,8 @@ import tkinter as tk
 
 import pytest
 
-from fly_notes.config import _CONTRAST_PAIRS, default_config
+from fly_notes.config import default_config
+from fly_notes.config.validation import _CONTRAST_PAIRS
 from fly_notes.model.store import TaskManager
 from fly_notes.ui.task_item import TaskItem
 from fly_notes.ui.task_list import TaskListView
@@ -95,7 +96,8 @@ def test_scroll_region_follows_a_resize(root, cfg):
         assert region[3] >= task_list.inner_frame.winfo_height()
         assert task_list.inner_frame.winfo_width() == 210
         widths = {w.winfo_width() for w in task_list.task_widgets if w.winfo_manager()}
-        assert len(widths) == 1 and widths.pop() < 210
+        assert len(widths) == 1
+        assert widths.pop() < 210
     finally:
         win.destroy()
 
@@ -559,7 +561,7 @@ def test_rows_past_the_cap_are_built_only_when_shown(root, cfg):
 
         task_list.repack()
         assert built == ["0", "1", "2"]
-        assert task_list.row_count == 8
+        assert len(task_list.visual_order()) == 8
         link = _show_more_link(task_list)
         assert link is not None
         assert link.cget("text") == cfg.string("more_hidden_paged", count=3, hidden=5)
@@ -591,7 +593,7 @@ def test_a_lazy_row_keeps_its_group_and_can_be_removed(root, cfg):
 
         task_list.remove_task("3")  # never built
         task_list.repack()
-        assert task_list.row_count == 3
+        assert len(task_list.visual_order()) == 3
         link = _show_more_link(task_list)
         assert link is not None
         assert link.cget("text") == cfg.string("more_hidden", count=1)
@@ -625,7 +627,20 @@ def test_remove_tasks_removes_built_and_lazy_rows_in_one_call(root, cfg):
 
 # ── Only the rows near the view are laid out (#122) ──
 
-WORDS = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu".split()
+WORDS = [
+    "alpha",
+    "beta",
+    "gamma",
+    "delta",
+    "epsilon",
+    "zeta",
+    "eta",
+    "theta",
+    "iota",
+    "kappa",
+    "lambda",
+    "mu",
+]
 
 
 def _mixed_text(i):

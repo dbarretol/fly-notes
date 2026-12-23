@@ -8,7 +8,9 @@ from fly_notes.model.task import MAX_TEXT_LENGTH, Task
 
 def test_new_task_gets_a_unique_id():
     a, b = Task.new("a"), Task.new("b")
-    assert a.id and b.id and a.id != b.id
+    assert a.id
+    assert b.id
+    assert a.id != b.id
     assert a.completed is False
     assert Task.new("done", completed=True).completed is True
 
@@ -37,7 +39,8 @@ def test_from_dict_normalises_values():
     assert task.completed is True
     assert Task.from_dict({"text": "Hello", "completed": "false"}).completed is False
     assert Task.from_dict({"text": "Hello", "completed": 1}).completed is False
-    assert isinstance(task.id, str) and task.id
+    assert isinstance(task.id, str)
+    assert task.id
 
     assert Task.from_dict({"id": "x", "text": 42}).text == "42"
     assert Task.from_dict({"id": "x"}) == Task(id="x", text="", completed=False)
@@ -46,7 +49,8 @@ def test_from_dict_normalises_values():
 @pytest.mark.parametrize("bad_id", [None, 1, "", "   ", ["x"]])
 def test_from_dict_replaces_an_invalid_id(bad_id):
     task = Task.from_dict({"id": bad_id, "text": "t"})
-    assert isinstance(task.id, str) and task.id.strip()
+    assert isinstance(task.id, str)
+    assert task.id.strip()
 
 
 def test_from_dict_truncates_oversized_text():

@@ -12,14 +12,14 @@ from __future__ import annotations
 
 import tkinter as tk
 from collections.abc import Callable
+from dataclasses import dataclass
 
+from ..colors import blend_alpha_hex, is_transparent_hex
 from ..config import AppConfig
 from .checkbox import CustomCheckbox
 from .drawing import (
     RoundedRect,
-    blend_alpha_hex,
     draw_rounded_rect,
-    is_transparent_hex,
     move_rounded_rect,
     recolor_rounded_rect,
 )
@@ -78,6 +78,29 @@ class BoolValue:
         self._value = bool(value)
 
 
+@dataclass(frozen=True, slots=True)
+class RowCallbacks:
+    """What a task row reports to its owner. Every callback is optional.
+
+    The app builds one and shares it with every row, instead of passing eight
+    callbacks to each ``TaskItem``.
+    """
+
+    on_status_change: Callable[[TaskItem], None] | None = None
+    on_delete: Callable[[TaskItem], None] | None = None
+    on_drag_start: Callable[[TaskItem, tk.Event], None] | None = None
+    on_drag_do: Callable[[TaskItem, tk.Event], None] | None = None
+    on_drag_stop: Callable[[TaskItem, tk.Event], None] | None = None
+    # Returns the text that was stored, or None to keep the old text.
+    on_text_change: Callable[[TaskItem, str], str | None] | None = None
+    # Up/Down (-1/+1) to the adjacent row, and Alt+Up/Down to move the task.
+    on_navigate: Callable[[TaskItem, int], None] | None = None
+    on_move: Callable[[TaskItem, int], None] | None = None
+
+
+_NO_CALLBACKS = RowCallbacks()
+
+
 class TaskItem(tk.Frame):
     """One task row: custom checkbox │ label │ delete button.
 
@@ -92,14 +115,7 @@ class TaskItem(tk.Frame):
         task_id: str,
         text: str,
         completed: bool = False,
-        on_status_change: Callable[[TaskItem], None] | None = None,
-        on_delete: Callable[[TaskItem], None] | None = None,
-        on_drag_start: Callable[[TaskItem, tk.Event], None] | None = None,
-        on_drag_do: Callable[[TaskItem, tk.Event], None] | None = None,
-        on_drag_stop: Callable[[TaskItem, tk.Event], None] | None = None,
-        on_text_change: Callable[[TaskItem, str], str | None] | None = None,
-        on_navigate: Callable[[TaskItem, int], None] | None = None,
-        on_move: Callable[[TaskItem, int], None] | None = None,
+        callbacks: RowCallbacks = _NO_CALLBACKS,
         **kwargs,
     ) -> None:
         self._cfg = cfg
@@ -116,14 +132,7 @@ class TaskItem(tk.Frame):
         self.task_text: str = text  # Renamed to avoid shadowing tk internals
 
         # Callbacks
-        self._on_status_change = on_status_change
-        self._on_delete = on_delete
-        self._on_drag_start = on_drag_start
-        self._on_drag_do = on_drag_do
-        self._on_drag_stop = on_drag_stop
-        self._on_text_change = on_text_change
-        self._on_navigate = on_navigate
-        self._on_move = on_move
+        self._callbacks = callbacks
 
         # State
         self.completed_var = BoolValue(completed)
@@ -314,13 +323,13 @@ class TaskItem(tk.Frame):
         self._redraw_card()
 
     def _navigate(self, delta: int) -> str:
-        if self._on_navigate:
-            self._on_navigate(self, delta)
+        if self._callbacks.on_navigate:
+            self._callbacks.on_navigate(self, delta)
         return "break"
 
     def _move(self, delta: int) -> str:
-        if self._on_move:
-            self._on_move(self, delta)
+        if self._callbacks.on_move:
+            self._callbacks.on_move(self, delta)
         return "break"
 
     def _key_toggle(self, event: tk.Event | None = None) -> str:
@@ -339,6 +348,7 @@ class TaskItem(tk.Frame):
 
     @property
     def is_editing(self) -> bool:
+        """Whether the inline editor is open (read by tests; the row tracks it itself)."""
         return self._editor is not None
 
     def begin_edit(self) -> None:
@@ -374,7 +384,8 @@ class TaskItem(tk.Frame):
         if self._editor is None:
             return
         new_text = self._editor.get()
-        saved = self._on_text_change(self, new_text) if self._on_text_change else None
+        on_text_change = self._callbacks.on_text_change
+        saved = on_text_change(self, new_text) if on_text_change else None
         if saved is not None:
             self.task_text = saved
             self._label.config(text=saved)
@@ -419,7 +430,7 @@ class TaskItem(tk.Frame):
         self._is_hovered = True
         self._show_delete_btn()
         if not self.completed_var.get():
-            self._set_row_bg(self._cfg.colors.drag_highlight)
+            self.set_bg(self._cfg.colors.drag_highlight)
         self._card_canvas.config(cursor="hand2")
 
     def _on_leave(self, event: tk.Event | None = None) -> None:
@@ -502,12 +513,12 @@ class TaskItem(tk.Frame):
         new_state = self._check.checked
         self.completed_var.set(new_state)
         self._update_style()
-        if self._on_status_change:
-            self._on_status_change(self)
+        if self._callbacks.on_status_change:
+            self._callbacks.on_status_change(self)
 
     def _handle_delete(self) -> None:
-        if self._on_delete:
-            self._on_delete(self)
+        if self._callbacks.on_delete:
+            self._callbacks.on_delete(self)
 
     def _update_style(self) -> None:
         completed = self.completed_var.get()
@@ -527,30 +538,27 @@ class TaskItem(tk.Frame):
         )
 
     def _apply_base_bg(self) -> None:
-        self._set_row_bg(self._current_base_bg())
+        self.set_bg(self._current_base_bg())
 
     # ── Drag ─────────────────────────────────
 
     def _start_drag(self, event: tk.Event) -> None:
         self._is_dragging = True
-        if self._on_drag_start:
-            self._on_drag_start(self, event)
+        if self._callbacks.on_drag_start:
+            self._callbacks.on_drag_start(self, event)
 
     def _do_drag(self, event: tk.Event) -> None:
-        if self._on_drag_do:
-            self._on_drag_do(self, event)
+        if self._callbacks.on_drag_do:
+            self._callbacks.on_drag_do(self, event)
 
     def _stop_drag(self, event: tk.Event) -> None:
         self._is_dragging = False
-        if self._on_drag_stop:
-            self._on_drag_stop(self, event)
+        if self._callbacks.on_drag_stop:
+            self._callbacks.on_drag_stop(self, event)
         if not self._is_hovered:
             self._apply_base_bg()
 
     # ── Public helpers ───────────────────────
-
-    def set_bg(self, color: str) -> None:
-        self._set_row_bg(color)
 
     def reset_bg(self) -> None:
         """Restore the row's own background: completed rows keep ``item_bg_completed``."""
@@ -560,7 +568,7 @@ class TaskItem(tk.Frame):
         self._drag_active = active
         self._redraw_card()
 
-    def _set_row_bg(self, color: str) -> None:
+    def set_bg(self, color: str) -> None:
         """Propagate background colour to all child widgets in the row."""
         self._card_fill = color
         self._content.config(bg=color)

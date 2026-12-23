@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from fly_notes.config import _validate_settings
+from fly_notes.config.validation import _validate_settings
 from fly_notes.paths import APP_DIR_NAME, resolve_paths
 
 
@@ -82,5 +82,5 @@ def test_absolute_tasks_file_is_kept(env, tmp_path):
 
 
 def test_empty_tasks_file_is_rejected():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.tasks_file"):
         _validate_settings({"tasks_file": "  "})

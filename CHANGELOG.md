@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   300 tasks, startup went from about 1.4 s to 0.2 s, and one resize step from about 0.8 s to
   0.06 s. ([#122])
 
+### Fixed
+
+- A `shadow_color` written in the short `#RGB` form is drawn again: it used to come out as the
+  list background, so the shadow didn't show. ([#114])
+
 ## [1.1.1] - 2026-12-22
 
 Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json` and
@@ -323,5 +328,6 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
 [#112]: https://github.com/dbarretol/fly-notes/issues/112
 [#113]: https://github.com/dbarretol/fly-notes/issues/113
+[#114]: https://github.com/dbarretol/fly-notes/issues/114
 [#115]: https://github.com/dbarretol/fly-notes/issues/115
 [#122]: https://github.com/dbarretol/fly-notes/issues/122

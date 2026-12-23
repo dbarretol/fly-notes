@@ -2,19 +2,32 @@ import copy
 import dataclasses
 import json
 import logging
+import typing
 
 import pytest
 
 from fly_notes import config as config_module
+from fly_notes.colors import contrast_ratio
 from fly_notes.config import (
-    _CONTRAST_PAIRS,
     DARK_COLORS,
     DEFAULT_CONFIG,
     THEMES,
-    _contrast_ratio,
-    _deep_merge,
-    _hex_to_rgb,
-    _is_color,
+    Colors,
+    Fonts,
+    Settings,
+    Shortcuts,
+    Spacing,
+    Strings,
+    Transparency,
+    default_config,
+    load_config,
+)
+from fly_notes.config.loader import _deep_merge
+from fly_notes.config.validation import (
+    _BOOL_SETTINGS,
+    _CONTRAST_PAIRS,
+    _NON_NEGATIVE_INT_SETTINGS,
+    _POSITIVE_INT_SETTINGS,
     _validate_colors,
     _validate_fonts,
     _validate_settings,
@@ -23,61 +36,33 @@ from fly_notes.config import (
     _validate_strings,
     _validate_structure,
     _validate_transparency,
-    default_config,
-    load_config,
 )
 from fly_notes.paths import AppPaths
 
 
-def test_hex_to_rgb():
-    assert _hex_to_rgb("#FFFFFF") == (255, 255, 255)
-    assert _hex_to_rgb("#000000") == (0, 0, 0)
-    assert _hex_to_rgb("#FFF") == (255, 255, 255)
-    assert _hex_to_rgb("#FF0000AA") == (255, 0, 0)  # Alpha stripped
-    with pytest.raises(ValueError):
-        _hex_to_rgb("invalid")
-    with pytest.raises(ValueError):
-        _hex_to_rgb("#FFFF")
-
-
-def test_contrast_ratio():
-    # White on black should be 21:1
-    assert _contrast_ratio("#FFFFFF", "#000000") == pytest.approx(21.0)
-    # White on white should be 1:1
-    assert _contrast_ratio("#FFFFFF", "#FFFFFF") == pytest.approx(1.0)
-
-
-def test_is_color():
-    assert _is_color("#FFF") is True
-    assert _is_color("#FFFFFF") is True
-    assert _is_color("#RRGGBBAA") is False
-    assert _is_color("FFF") is False
-    assert _is_color("#FG0000") is False
-
-
 def test_validate_colors():
     _validate_colors({"bg": "#FFFFFF"})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"colors\.bg"):
         _validate_colors({"bg": "red"})
 
 
 def test_validate_transparency():
     _validate_transparency({"active": 1.0, "inactive": 0.5})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"transparency\.active"):
         _validate_transparency({"active": 1.1})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"transparency\.active"):
         _validate_transparency({"active": -0.1})
 
 
 def test_validate_settings():
     _validate_settings({"default_width": 100, "confirm_delete": True})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.default_width"):
         _validate_settings({"default_width": -1})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.confirm_delete"):
         _validate_settings({"confirm_delete": "yes"})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.always_on_top"):
         _validate_settings({"always_on_top": 1})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.inactive_fade_delay_ms"):
         _validate_settings({"inactive_fade_delay_ms": -5})
 
 
@@ -171,7 +156,8 @@ def test_load_config_ignores_unknown_keys(tmp_path, caplog):
         cfg = load_config(config_file, _paths(tmp_path))
     assert cfg.settings.min_width == 250
     assert not hasattr(cfg.settings, "typo_width")
-    assert "nope" in caplog.text and "settings.typo_width" in caplog.text
+    assert "nope" in caplog.text
+    assert "settings.typo_width" in caplog.text
 
 
 @pytest.mark.parametrize("content", ["not json", "[1, 2]", '"dark"'])
@@ -182,7 +168,8 @@ def test_load_config_falls_back_to_the_defaults_on_an_unreadable_file(tmp_path, 
     cfg = load_config(config_file, _paths(tmp_path), problems)
     assert cfg.colors == default_config().colors
     assert cfg.settings == default_config(cfg.settings.tasks_file).settings
-    assert len(problems) == 1 and "could not be read" in problems[0]
+    assert len(problems) == 1
+    assert "could not be read" in problems[0]
 
 
 def test_one_bad_value_keeps_the_theme_and_the_other_values(tmp_path):
@@ -200,7 +187,8 @@ def test_one_bad_value_keeps_the_theme_and_the_other_values(tmp_path):
     assert cfg.settings.min_width == 250
     assert cfg.colors.header_bg == "#123456"
     assert cfg.colors.content_bg == DARK_COLORS["content_bg"]
-    assert len(problems) == 1 and "settings.default_width" in problems[0]
+    assert len(problems) == 1
+    assert "settings.default_width" in problems[0]
 
 
 def test_a_section_that_is_not_an_object_uses_its_defaults(tmp_path):
@@ -211,7 +199,8 @@ def test_a_section_that_is_not_an_object_uses_its_defaults(tmp_path):
     cfg = load_config(config_file, _paths(tmp_path), problems)
     assert cfg.colors == default_config().colors
     assert cfg.settings.min_width == 250
-    assert len(problems) == 1 and problems[0].startswith("colors:")
+    assert len(problems) == 1
+    assert problems[0].startswith("colors:")
 
 
 def test_every_bad_value_is_reported(tmp_path):
@@ -262,25 +251,25 @@ def test_the_defaults_pass_every_check():
 @pytest.mark.parametrize("key", ["default_width", "max_visible_tasks", "drag_threshold"])
 @pytest.mark.parametrize("value", [0, -1, True, False, None, 1.5, "10"])
 def test_positive_int_settings_reject_zero_bools_and_non_ints(key, value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=rf"settings\.{key}"):
         _validate_settings({key: value})
 
 
 @pytest.mark.parametrize("key", ["item_padding_x", "border_radius", "inactive_fade_delay_ms"])
 def test_zero_is_allowed_where_it_means_none(key):
     _validate_settings({key: 0})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=rf"settings\.{key}"):
         _validate_settings({key: True})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=rf"settings\.{key}"):
         _validate_settings({key: -1})
 
 
 def test_bool_and_path_settings_reject_null():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.group_completed"):
         _validate_settings({"group_completed": None})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.checkbox_round"):
         _validate_settings({"checkbox_round": None})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"settings\.tasks_file"):
         _validate_settings({"tasks_file": None})
 
 
@@ -300,7 +289,7 @@ def test_min_size_must_not_exceed_default_size(axis):
     ],
 )
 def test_transparency_rejects_inverted_zero_and_bool_values(trans):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"transparency\."):
         _validate_transparency(trans)
 
 
@@ -311,7 +300,7 @@ def test_inactive_may_equal_active():
 @pytest.mark.parametrize("value", [-1, True, 2.5, None])
 def test_spacing_must_be_non_negative_ints(value):
     _validate_spacing({"md": 0})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"spacing\.md"):
         _validate_spacing({"md": value})
 
 
@@ -328,7 +317,7 @@ def test_spacing_must_be_non_negative_ints(value):
     ],
 )
 def test_fonts_need_a_family_a_whole_size_and_string_styles(font):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"fonts\.body"):
         _validate_fonts({"body": font})
 
 
@@ -338,12 +327,12 @@ def test_valid_fonts_include_pixel_sizes_and_styles():
 
 @pytest.mark.parametrize("value", ["", "   ", None, 5])
 def test_shortcuts_must_be_non_empty_strings(value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"shortcuts\.undo"):
         _validate_shortcuts({"undo": value})
 
 
 def test_strings_must_be_text():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"strings\.app_title"):
         _validate_strings({"app_title": 5})
 
 
@@ -366,7 +355,8 @@ def test_an_invalid_value_uses_its_default_and_keeps_the_rest(tmp_path, section,
         tuple(expected) if section == "fonts" else expected
     )
     assert cfg.spacing.md == 3
-    assert len(problems) == 1 and f"{section}.{key}" in problems[0]
+    assert len(problems) == 1
+    assert f"{section}.{key}" in problems[0]
 
 
 @pytest.mark.parametrize(
@@ -386,7 +376,8 @@ def test_a_contradicting_pair_resets_both_keys(tmp_path, section, pair, other):
         assert getattr(values, key) == DEFAULT_CONFIG[section][key], key
     for key, value in other.items():
         assert getattr(values, key) == value, key
-    assert len(problems) == 1 and "both use their defaults" in problems[0]
+    assert len(problems) == 1
+    assert "both use their defaults" in problems[0]
 
 
 def test_removed_animation_ms_is_ignored_not_an_error(tmp_path, caplog):
@@ -407,7 +398,7 @@ def test_every_theme_sets_every_colour_and_passes_the_contrast_checks():
         assert set(colors) == set(DEFAULT_CONFIG["colors"]), name
         _validate_colors(colors)
         for fg, bg, minimum in _CONTRAST_PAIRS:
-            assert _contrast_ratio(colors[fg], colors[bg]) >= minimum, (name, fg, bg)
+            assert contrast_ratio(colors[fg], colors[bg]) >= minimum, (name, fg, bg)
 
 
 def test_light_is_the_default_theme(cfg):
@@ -485,3 +476,40 @@ def test_shadow_color_keeps_its_eight_digit_alpha(tmp_path):
     config_file = _write(tmp_path / "config.json", {"colors": {"shadow_color": "#00000080"}})
     cfg = load_config(config_file, _paths(tmp_path))
     assert cfg.colors.shadow_color == "#00000080"
+
+
+# ── One schema (#96) ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("section", "model"),
+    [
+        ("colors", Colors),
+        ("transparency", Transparency),
+        ("spacing", Spacing),
+        ("settings", Settings),
+        ("fonts", Fonts),
+        ("shortcuts", Shortcuts),
+        ("strings", Strings),
+    ],
+)
+def test_each_section_default_has_exactly_its_dataclass_fields(section, model):
+    assert set(DEFAULT_CONFIG[section]) == {f.name for f in dataclasses.fields(model)}
+
+
+def test_every_setting_is_checked_by_type():
+    """Adding a setting to Settings without a check would let any value through."""
+    hints = typing.get_type_hints(Settings)
+    ints = set(_POSITIVE_INT_SETTINGS) | set(_NON_NEGATIVE_INT_SETTINGS)
+    bools = set(_BOOL_SETTINGS)
+    checked_apart = {"theme", "tasks_file"}
+    assert not ints & bools
+    for name, hint in hints.items():
+        if name in checked_apart:
+            assert hint is str, name
+        elif hint is bool:
+            assert name in bools, name
+        else:
+            assert hint is int, name
+            assert name in ints, name
+    assert ints | bools | checked_apart == set(hints)

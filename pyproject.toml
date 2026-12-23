@@ -37,8 +37,9 @@ Issues = "https://github.com/dbarretol/fly-notes/issues"
 requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["fly_notes", "fly_notes.model", "fly_notes.platform", "fly_notes.ui"]
+# Every package under fly_notes/ is found by itself, so a new one can't be left out of the build.
+[tool.setuptools.packages.find]
+include = ["fly_notes*"]
 
 [tool.ruff]
 line-length = 100
@@ -46,7 +47,7 @@ target-version = "py312"
 extend-exclude = ["build", "dist"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "RUF", "PLC0415"]
+select = ["E", "F", "W", "I", "UP", "B", "RUF", "PLC0415", "PT", "SIM", "C4", "PIE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

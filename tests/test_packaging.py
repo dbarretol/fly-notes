@@ -18,6 +18,18 @@ def test_console_script_points_at_package_main():
     assert callable(main)
 
 
+def test_every_subpackage_is_found_by_the_build():
+    """A package listed by hand (as before #96) was missing from the wheel until added."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    setuptools_cfg = pyproject["tool"]["setuptools"]
+    assert "packages" not in setuptools_cfg or "find" in setuptools_cfg["packages"]
+    assert setuptools_cfg["packages"]["find"]["include"] == ["fly_notes*"]
+    # Discovery only finds folders with an __init__.py.
+    for folder in (ROOT / "fly_notes").rglob("*"):
+        if folder.is_dir() and folder.name != "__pycache__" and any(folder.glob("*.py")):
+            assert (folder / "__init__.py").is_file(), folder
+
+
 def test_build_spec_and_license_are_present():
     assert (ROOT / "packaging" / "FlyNotes.spec").is_file()
     assert (ROOT / "LICENSE").read_text(encoding="utf-8").startswith("MIT License")
