@@ -46,7 +46,7 @@ target-version = "py312"
 extend-exclude = ["build", "dist"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "RUF", "PLC0415"]
+select = ["E", "F", "W", "I", "UP", "B", "RUF", "PLC0415", "PT", "SIM", "C4", "PIE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
