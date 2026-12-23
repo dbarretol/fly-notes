@@ -54,7 +54,7 @@ class InlineEditor(tk.Frame):
             self,
             bg=cfg.colors.entry_bg,
             fg=cfg.colors.text_primary,
-            insertbackground=cfg.colors.text_primary,
+            insertbackground=cfg.colors.border_focus,
             font=cfg.fonts.body,
             wrap="word",
             width=1,

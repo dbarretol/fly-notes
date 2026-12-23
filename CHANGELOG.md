@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bring them back. ([#141])
 - On Windows 11 the window has rounded corners and the system shadow, like other windows.
   Windows 10 keeps the square frame. ([#143])
+- New look, paper and ink: warm paper with a yellow header band and one ink-blue accent for
+  check marks, focus, links and the text caret, replacing the green check and the amber accent.
+  The dark theme is neutral graphite with the note's yellow as the accent, instead of brown.
+  Task text is set in Sitka Text (Georgia where it is missing), and the empty list says
+  "Nothing here yet. Type a task above and press Enter." ([#144])
 
 ### Fixed
 
@@ -387,3 +392,4 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#141]: https://github.com/dbarretol/fly-notes/issues/141
 [#142]: https://github.com/dbarretol/fly-notes/issues/142
 [#143]: https://github.com/dbarretol/fly-notes/issues/143
+[#144]: https://github.com/dbarretol/fly-notes/issues/144

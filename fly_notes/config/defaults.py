@@ -7,54 +7,54 @@ from typing import Any
 from ..paths import APP_PATHS
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    # Sticky-note look: one pale-yellow surface, flat task rows (no card border or
-    # shadow), an amber accent for focus and links, and a green check mark.
+    # Paper and ink: warm paper with a tape-like header band, flat task rows (no card
+    # border or shadow), and one ink-blue accent for checks, focus, links and the caret.
     "colors": {
         # Surfaces
-        "header_bg": "#FCEE9E",
-        "content_bg": "#FFF8C5",
-        "item_bg": "#FFF8C5",
-        "item_bg_completed": "#FFF8C5",
-        "footer_bg": "#FFF8C5",
-        "separator_color": "#F0E39C",
-        "window_border": "#E6D36E",
+        "header_bg": "#F4DA7A",
+        "content_bg": "#FCF3D2",
+        "item_bg": "#FCF3D2",
+        "item_bg_completed": "#FCF3D2",
+        "footer_bg": "#FCF3D2",
+        "separator_color": "#EFE2B0",
+        "window_border": "#DCC46A",
         # Text
-        "text_primary": "#3B3200",
-        "text_secondary": "#5E5214",
-        "text_completed": "#6E6224",
-        "text_on_header": "#3B3200",
-        "text_placeholder": "#8A7D3A",
-        "section_header": "#6B5E1C",
-        "header_icon": "#5E5214",
+        "text_primary": "#2A2618",
+        "text_secondary": "#6A6040",
+        "text_completed": "#766D4E",
+        "text_on_header": "#2A2618",
+        "text_placeholder": "#8C8058",
+        "section_header": "#6A6040",
+        "header_icon": "#4A4228",
         # Interactive
-        "border_color": "#EEDF94",
-        "border_focus": "#A16207",
+        "border_color": "#EADBA2",
+        "border_focus": "#2B4C9B",
         # Same as item_bg: rows without a card border. Set a colour to draw one.
-        "item_border": "#FFF8C5",
-        "entry_bg": "#FFFCE6",
-        "entry_border": "#EEDF94",
+        "item_border": "#FCF3D2",
+        "entry_bg": "#FFFAE8",
+        "entry_border": "#EADBA2",
         "btn_danger_bg": "#D92D20",
         # The ✕ of the delete and close buttons on their red hover and pressed backgrounds.
         "text_on_danger": "#FFFFFF",
         "btn_danger_hover": "#B42318",
         "btn_close_hover_bg": "#D92D20",
-        "btn_header_hover_bg": "#F5E27E",
-        "link_color": "#8A5206",
-        "link_hover": "#6B3F04",
+        "btn_header_hover_bg": "#EACB5C",
+        "link_color": "#2B4C9B",
+        "link_hover": "#1D3675",
         # Feedback
-        "drag_highlight": "#FFF1A6",
-        "drag_border": "#A16207",
-        "checkbox_check": "#3E8E4F",
+        "drag_highlight": "#F7EAB8",
+        "drag_border": "#2B4C9B",
+        "checkbox_check": "#2B4C9B",
         # The check mark drawn on checkbox_check.
         "checkbox_mark": "#FFFFFF",
-        "checkbox_bg": "#FFFCE6",
-        "checkbox_border": "#B3A055",
-        "checkbox_hover_bg": "#E4F2D2",
-        "scrollbar_thumb": "#E5D27C",
-        "scrollbar_track": "#FFF8C5",
+        "checkbox_bg": "#FFFAE8",
+        "checkbox_border": "#8F8358",
+        "checkbox_hover_bg": "#E3E8F4",
+        "scrollbar_thumb": "#E2CF86",
+        "scrollbar_track": "#FCF3D2",
         # State
         "shadow_color": "#00000000",
-        "empty_state_fg": "#857832",
+        "empty_state_fg": "#7D7250",
     },
     "transparency": {
         "active": 1.0,
@@ -97,13 +97,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # in config.json are applied on top of the preset.
         "theme": "light",
     },
-    # Segoe UI Variable ships with Windows 11; FONT_FALLBACKS maps it to Segoe UI elsewhere.
+    # Sitka Text (task text) and Segoe UI Variable (the interface) ship with Windows;
+    # FONT_FALLBACKS maps them to Georgia and Segoe UI where they are missing.
     "fonts": {
         "header": ["Segoe UI Variable Text Semibold", 10],
-        "body": ["Segoe UI Variable Text", 11],
-        "body_strike": ["Segoe UI Variable Text", 11, "overstrike"],
+        "body": ["Sitka Text", 11],
+        "body_strike": ["Sitka Text", 11, "overstrike"],
         "footer": ["Segoe UI Variable Text", 9],
-        "empty_hint": ["Segoe UI Variable Text", 10, "italic"],
+        "empty_hint": ["Sitka Text", 10, "italic"],
         "badge": ["Segoe UI Variable Text", 9],
         "section": ["Segoe UI Variable Text Semibold", 9],
     },
@@ -123,7 +124,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # The counts are in the footer badge only (#141); "{count}" still works here.
         "clear_completed": "Clear completed",
         "clear_completed_zero": "Clear completed",
-        "empty_state": "No tasks yet — type above to start!",
+        "empty_state": "Nothing here yet. Type a task above and press Enter.",
         "confirm_delete_title": "Delete Task",
         "confirm_delete_msg": "Remove this task permanently?",
         "undo_deleted": "Task deleted",

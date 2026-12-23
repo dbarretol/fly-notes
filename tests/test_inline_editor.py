@@ -112,9 +112,13 @@ def test_width_is_the_wrap_width_plus_the_label_padding(make_editor):
 
 def test_colours_follow_the_theme(make_editor, cfg):
     themed = dataclasses.replace(
-        cfg, colors=dataclasses.replace(cfg.colors, entry_bg="#101010", text_primary="#EEEEEE")
+        cfg,
+        colors=dataclasses.replace(
+            cfg.colors, entry_bg="#101010", text_primary="#EEEEEE", border_focus="#F2D46B"
+        ),
     )
     editor, _ = make_editor(config=themed)
     assert editor.cget("bg") == "#101010"
     assert editor._text.cget("bg") == "#101010"
     assert editor._text.cget("fg") == "#EEEEEE"
+    assert editor._text.cget("insertbackground") == "#F2D46B"
