@@ -455,7 +455,7 @@ class FlyNotesApp:
     def _stop_reorder(self, item: TaskItem, event: tk.Event) -> None:
         if self._dragging_item:
             self._dragging_item.set_drag_active(False)
-            self._dragging_item.set_bg(self._cfg.colors.item_bg)
+            self._dragging_item.reset_bg()
             self._dragging_item = None
         self._task_list.repack()
 

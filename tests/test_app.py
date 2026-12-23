@@ -108,6 +108,33 @@ def test_do_reorder_regression_respects_grouping(root, tmp_path, cfg):
     task_list.destroy()
 
 
+@pytest.mark.parametrize("completed", [False, True])
+def test_dropping_a_task_restores_its_own_background(root, cfg, completed):
+    """A dropped row gets its base background back, not always ``item_bg`` (#86)."""
+    cfg = dataclasses.replace(
+        cfg, colors=dataclasses.replace(cfg.colors, item_bg_completed="#123456")
+    )
+    task_list = TaskListView(root, cfg)
+    item = TaskItem(task_list.inner_frame, cfg, task_id="t", text="T", completed=completed)
+    task_list.add_widget(item)
+    task_list.repack()
+
+    app = FlyNotesApp.__new__(FlyNotesApp)
+    app._cfg = cfg
+    app._task_list = task_list
+    app._dragging_item = None
+    event = cast(tk.Event, types.SimpleNamespace(y_root=0))
+    try:
+        app._start_reorder(item, event)
+        assert item._card_fill == cfg.colors.drag_highlight
+        app._stop_reorder(item, event)
+        expected = cfg.colors.item_bg_completed if completed else cfg.colors.item_bg
+        assert item._card_fill == expected
+    finally:
+        item.destroy()
+        task_list.destroy()
+
+
 # ── Undo delete (#9) ──────────────────────────
 
 
