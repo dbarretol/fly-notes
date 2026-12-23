@@ -129,7 +129,7 @@ class TaskItem(tk.Frame):
 
         # Identity
         self.task_id: str = task_id
-        self.task_text: str = text  # Renamed to avoid shadowing tk internals
+        self.task_text: str = text
 
         # Callbacks
         self._callbacks = callbacks
