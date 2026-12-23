@@ -33,13 +33,16 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
-from ..config import ICON_PATH, AppConfig
+from ..config import AppConfig
+from ..paths import APP_PATHS
 
 logger = logging.getLogger(__name__)
 
 # How long after minimizing the proxy's own <Map>/<Unmap> events are ignored: they come
 # from iconifying it ourselves, not from the user clicking the taskbar button.
 _PROXY_SETTLE_MS = 300
+
+ICON_PATH = APP_PATHS.icon_file
 
 _CURSOR_MAP = {
     "n": "sb_v_double_arrow",
