@@ -262,8 +262,13 @@ class TaskListView(tk.Frame):
         self._update_scroll_region()
 
     def update_canvas_width(self, width: int) -> None:
+        """Resize the rows to *width*.
+
+        Called on every motion event while the window is being resized, so it
+        doesn't flush the layout: Tk lays out a burst of events once, and the
+        inner frame's ``<Configure>`` updates the scroll region afterwards.
+        """
         self._canvas.itemconfigure(self._canvas_win_id, width=width)
-        self._update_scroll_region()
 
     # ── Private helpers ──────────────────────
 

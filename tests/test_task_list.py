@@ -41,6 +41,65 @@ def test_repack_caps_rendered_rows_to_max_visible_tasks(root, cfg):
         task_list.destroy()
 
 
+# ── Resizing (#112) ───────────────────────────
+
+
+def test_update_canvas_width_does_not_flush_the_layout(root, cfg, monkeypatch):
+    """A resize motion event must not lay out every row synchronously: that
+    made each step cost ~0.5 s with 100 tasks and stopped Tk from merging
+    a burst of motion events into one layout pass."""
+    win = tk.Toplevel(root)
+    try:
+        win.geometry("320x150+0+0")
+        task_list = TaskListView(win, cfg)
+        task_list.pack(fill="both", expand=True)
+        for i in range(5):
+            task_list.add_widget(
+                TaskItem(task_list.inner_frame, cfg, task_id=str(i), text=f"Task {i}")
+            )
+        task_list.repack()
+        win.update()
+
+        flushes = []
+        for widget in (task_list.inner_frame, task_list._canvas, win):
+            monkeypatch.setattr(widget, "update_idletasks", lambda: flushes.append(1))
+            monkeypatch.setattr(widget, "update", lambda: flushes.append(1))
+        task_list.update_canvas_width(400)
+        assert flushes == []
+    finally:
+        win.destroy()
+
+
+def test_scroll_region_follows_a_resize(root, cfg):
+    """Without the flush, the inner frame's <Configure> still updates the
+    scroll region to the new width once Tk lays the rows out."""
+    win = tk.Toplevel(root)
+    try:
+        win.geometry("320x150+0+0")
+        task_list = TaskListView(win, cfg)
+        task_list.pack(fill="both", expand=True)
+        for i in range(20):
+            task_list.add_widget(
+                TaskItem(task_list.inner_frame, cfg, task_id=str(i), text=f"Task {i}")
+            )
+        task_list.update_canvas_width(300)
+        task_list.repack()
+        win.update()
+
+        for width in range(300, 200, -10):
+            task_list.update_canvas_width(width)
+        win.update()
+
+        region = [int(v) for v in str(task_list._canvas.cget("scrollregion")).split()]
+        assert region[2] - region[0] == 210
+        assert region[3] >= task_list.inner_frame.winfo_height()
+        assert task_list.inner_frame.winfo_width() == 210
+        widths = {w.winfo_width() for w in task_list.task_widgets if w.winfo_manager()}
+        assert len(widths) == 1 and widths.pop() < 210
+    finally:
+        win.destroy()
+
+
 # ── Scroll affordance ─────────────────────────
 
 
