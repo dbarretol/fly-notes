@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Fly Notes writes a log file, `fly-notes.log`, in the data folder. The `.exe` has no
+  console, so its warnings and errors used to be lost. The file stays under about
+  256 KB, keeps two older copies, and never contains the text of your tasks. ([#92])
+
 ### Changed
 
 - One invalid value in `config.json` no longer discards the whole file: only that value goes
@@ -303,6 +309,7 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#85]: https://github.com/dbarretol/fly-notes/issues/85
 [#86]: https://github.com/dbarretol/fly-notes/issues/86
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
+[#92]: https://github.com/dbarretol/fly-notes/issues/92
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
 [#100]: https://github.com/dbarretol/fly-notes/issues/100

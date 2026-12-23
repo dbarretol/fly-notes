@@ -257,6 +257,9 @@ All files sit together in one data folder:
 - `tasks.json.bak`: the previous save.
 - `state.json`: window size, position and the always-on-top choice.
 - `config.json`: optional, your overrides.
+- `fly-notes.log`: warnings and errors, such as a value in `config.json` that was not
+  used or a save that failed. It never contains the text of your tasks. It is kept
+  under about 256 KB, with the two previous copies as `fly-notes.log.1` and `.2`.
 
 ```mermaid
 flowchart TD
