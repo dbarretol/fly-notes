@@ -190,12 +190,12 @@ Example: a blue accent (focus ring and links) and a larger default window.
 | `strings` | Every UI text, for rewording or translating | `entry_placeholder`, `empty_state`, `undo_action` |
 
 The full list of keys and their defaults is `DEFAULT_CONFIG` in
-[`fly_notes/config.py`](fly_notes/config.py).
+[`fly_notes/config/defaults.py`](fly_notes/config/defaults.py).
 
 ### Dark theme
 
 Set `settings.theme` to `"dark"` to switch every color to the dark preset (`DARK_COLORS` in
-[`fly_notes/config.py`](fly_notes/config.py)). The default is `"light"`.
+[`fly_notes/config/themes.py`](fly_notes/config/themes.py)). The default is `"light"`.
 
 ```json
 {
@@ -307,7 +307,7 @@ flowchart TD
         single["single_instance.py<br/>one copy per tasks file"]
     end
 
-    config["config.py<br/>defaults + config.json"]
+    config["config/<br/>defaults + config.json"]
     paths["paths.py<br/>data folder"]
 
     main --> single
@@ -386,7 +386,13 @@ fly-notes/
 ├── main.py                    # Thin launcher (also the PyInstaller entry script)
 ├── fly_notes/
 │   ├── __main__.py            # Startup: DPI awareness, logging, single-instance check, Tk root
-│   ├── config.py              # Defaults, validation, config.json merging → typed AppConfig
+│   ├── config/                # Typed AppConfig from the defaults and config.json
+│   │   ├── defaults.py        # Every key and its default (DEFAULT_CONFIG)
+│   │   ├── themes.py          # Colour presets and font fallbacks
+│   │   ├── validation.py      # Checks per section, contrast warnings
+│   │   ├── model.py           # AppConfig and one dataclass per section
+│   │   └── loader.py          # default_config(), load_config(): merge and repair
+│   ├── colors.py              # Hex colour parsing, alpha blending, contrast
 │   ├── paths.py               # Where the data folder is
 │   ├── model/                 # No Tkinter
 │   │   ├── task.py            # Task record and its tasks.json format
@@ -400,7 +406,8 @@ fly-notes/
 │   │   ├── task_item.py       # One task row
 │   │   ├── checkbox.py        # Canvas-drawn checkbox
 │   │   ├── footer.py          # Status, "Clear completed", undo notice
-│   │   └── drawing.py         # Rounded rectangles, colour blending
+│   │   ├── link.py            # Text link (footer, "Show N more")
+│   │   └── drawing.py         # Rounded rectangles
 │   └── platform/              # Windows-specific
 │       ├── window_controller.py  # Borderless drag/resize + taskbar proxy
 │       ├── window_state.py    # state.json: geometry, always on top, monitor checks
