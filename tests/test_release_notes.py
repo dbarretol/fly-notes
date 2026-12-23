@@ -8,7 +8,8 @@ import pytest
 
 _PATH = Path(__file__).resolve().parent.parent / "scripts" / "release_notes.py"
 _spec = importlib.util.spec_from_file_location("release_notes", _PATH)
-assert _spec is not None and _spec.loader is not None
+assert _spec is not None
+assert _spec.loader is not None
 release_notes = importlib.util.module_from_spec(_spec)
 sys.modules["release_notes"] = release_notes
 _spec.loader.exec_module(release_notes)

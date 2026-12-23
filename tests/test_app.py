@@ -361,7 +361,8 @@ def _topmost(win):
 def test_pin_button_toggles_always_on_top(app_window, tmp_path, monkeypatch, cfg):
     app = FlyNotesApp(app_window, cfg)
     try:
-        assert app.always_on_top and _topmost(app_window)
+        assert app.always_on_top
+        assert _topmost(app_window)
         assert app._header.pin_text == cfg.string("btn_pin_on")
 
         app._header._pin_btn.invoke()
@@ -371,7 +372,8 @@ def test_pin_button_toggles_always_on_top(app_window, tmp_path, monkeypatch, cfg
         assert app._header.pin_text == cfg.string("btn_pin_off")
 
         app.toggle_always_on_top()  # what Ctrl+T calls
-        assert app.always_on_top and _topmost(app_window)
+        assert app.always_on_top
+        assert _topmost(app_window)
         assert app_window.bind(cfg.shortcuts.toggle_always_on_top)
     finally:
         app._on_close()
@@ -409,7 +411,8 @@ def test_always_on_top_default_comes_from_config(app_window, tmp_path, monkeypat
     cfg = cfg.with_settings(always_on_top=False)
     app = FlyNotesApp(app_window, cfg)
     try:
-        assert not app.always_on_top and not _topmost(app_window)
+        assert not app.always_on_top
+        assert not _topmost(app_window)
     finally:
         app._on_close()
 
@@ -687,18 +690,18 @@ MANY_TASKS = [{"id": str(i), "text": f"T{i}", "completed": i % 2 == 1} for i in 
 
 def test_startup_builds_only_the_rows_it_shows(app_window, cfg):
     app = _app_with_tasks(app_window, cfg.with_settings(max_visible_tasks=3), MANY_TASKS)
-    assert app._task_list.row_count == 10
+    assert len(app._task_list.visual_order()) == 10
     assert [w.task_id for w in app._task_list.task_widgets] == ["0", "2", "4"]
 
 
 def test_clear_completed_also_removes_rows_never_built(app_window, cfg):
     app = _app_with_tasks(app_window, cfg.with_settings(max_visible_tasks=3), MANY_TASKS)
     app._clear_completed()
-    assert app._task_list.row_count == 5
+    assert len(app._task_list.visual_order()) == 5
     assert all(not r.completed_var.get() for r in app._task_list.visual_order())
 
     app._undo()
-    assert app._task_list.row_count == 10
+    assert len(app._task_list.visual_order()) == 10
     assert [r.task_id for r in app._task_list.visual_order()] == [
         str(i) for i in (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
     ]
@@ -732,7 +735,8 @@ def test_config_problems_message_lists_each_problem():
 
 def test_config_problems_message_counts_the_ones_it_leaves_out():
     message = config_problems_message([f"problem {i}" for i in range(11)])
-    assert "• problem 7" in message and "problem 8" not in message
+    assert "• problem 7" in message
+    assert "problem 8" not in message
     assert message.endswith("…and 3 more.")
 
 
@@ -741,7 +745,8 @@ def test_report_config_problems_shows_a_dialog_only_when_there_are_problems():
     fake = types.SimpleNamespace(_show_error_later=shown.append)
     FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), [])
     FlyNotesApp.report_config_problems(cast(FlyNotesApp, fake), ["colors.header_bg: bad"])
-    assert len(shown) == 1 and "colors.header_bg: bad" in shown[0]
+    assert len(shown) == 1
+    assert "colors.header_bg: bad" in shown[0]
 
 
 def test_keyboard_navigation_reaches_tasks_that_are_not_built_yet(app_window, cfg, monkeypatch):
