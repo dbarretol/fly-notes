@@ -1,9 +1,10 @@
 """Top-level controller: builds the window and wires the task store to the widgets.
 
-* Placeholder entry, empty state, progress badge
-* Keyboard shortcuts, mousewheel scroll
-* Confirmation dialogs, hover-reveal delete
-* Grouped task list (pending / completed)
+It owns what spans several widgets: keyboard shortcuts and navigation, adding,
+deleting (with its confirmation), reordering and undo, always-on-top and the
+inactive fade, the single-instance activation poll, and saving the window
+geometry on close. The widgets themselves live in ``header``, ``entry``,
+``task_list``, ``task_item`` and ``footer``.
 """
 
 from __future__ import annotations

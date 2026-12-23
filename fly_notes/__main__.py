@@ -2,8 +2,8 @@
 Fly Notes — lightweight floating task widget.
 
 Entry point: configures the platform, creates the root window and launches
-the app. Run with ``python -m fly_notes``, the ``fly-notes`` console script,
-or ``python main.py`` from a source checkout.
+the app. Run with ``python -m fly_notes`` or the ``fly-notes`` console script
+(``uv run fly-notes`` from a source checkout). It is also the PyInstaller entry script.
 """
 
 import atexit
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fly_notes import __version__
 from fly_notes.config import load_config
-from fly_notes.paths import APP_PATHS
+from fly_notes.paths import APP_PATHS, migrate_source_data
 from fly_notes.platform.single_instance import SingleInstance, instance_key
 from fly_notes.ui.app import FlyNotesApp
 
@@ -78,9 +78,15 @@ def _configure_logging(log_file: Path = APP_PATHS.log_file) -> None:
 
 def main() -> None:
     """Application bootstrap."""
+    # Before logging: the log file goes into the data folder this may create.
+    moved, not_moved = migrate_source_data(APP_PATHS)
     _configure_logging()
     _configure_platform()
     log = logging.getLogger(__name__)
+    if moved:
+        log.info("Moved %s from the project folder to %s", ", ".join(moved), APP_PATHS.data_dir)
+    if not_moved:
+        log.warning("Could not move %s to %s", ", ".join(not_moved), APP_PATHS.data_dir)
 
     config_problems: list[str] = []
     cfg = load_config(problems=config_problems)

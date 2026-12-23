@@ -350,12 +350,12 @@ class TaskListView(tk.Frame):
         self._apply_layout(self._windowed(self._layout()))
         self._update_scroll_region()
 
-    # ── Private helpers ──────────────────────
-
     def show_more(self) -> None:
         """Reveal the next page (``max_visible_tasks`` rows) of hidden tasks."""
         self._extra_visible += self._cfg.settings.max_visible_tasks
         self.repack()
+
+    # ── Private helpers ──────────────────────
 
     def _show_more_text(self, hidden_count: int) -> str:
         page = min(hidden_count, self._cfg.settings.max_visible_tasks)
@@ -366,10 +366,8 @@ class TaskListView(tk.Frame):
     def _make_show_more_link(self) -> LinkLabel:
         """The "Show N more" link under the list, for rows past the cap.
 
-        Deliberately not routed through _make_section_label: this is a
-        meta hint, not a structural section separator, so it keeps the
-        plain footer-sized link styling rather than the semibold
-        section-header treatment.
+        It is a hint, not a section, so it is a plain link rather than a
+        ``_make_section_label`` header.
         """
         link = LinkLabel(
             self._inner,
@@ -619,7 +617,3 @@ class TaskListView(tk.Frame):
         else:
             delta = int(-1 * (event.delta / _WHEEL_DELTA))
         self._canvas.yview_scroll(delta, "units")
-
-
-# ─────────────────────────────────────────────
-# Main application controller

@@ -1,27 +1,9 @@
 """
 Borderless-window controller — dragging, 8-direction resizing, taskbar proxy.
 
-Handles all platform-specific quirks for a frameless, always-on-top
-Tk window that still appears in the OS taskbar.
-
-Platform support: **Windows-only by design.** The taskbar-proxy trick in
-``_create_taskbar_proxy``/``minimize_window`` exists specifically to work
-around ``overrideredirect(True)`` removing the window from the Windows
-taskbar. On macOS/Linux window managers, ``overrideredirect`` behaves
-differently (often no taskbar entry at all, or different reparenting/
-decoration rules per WM), so:
-
-- The hidden proxy ``Toplevel`` still gets created (harmless), but it does
-  not reliably restore the real window on those platforms — there may be
-  no taskbar icon to click in the first place.
-- Minimize/restore behavior is untested and unsupported outside Windows.
-
-No hard guard blocks construction on other platforms (see
-``_warn_if_unsupported_platform``) — the rest of the app (dragging,
-resizing, task list) still works, and failing hard would break local
-development/testing on non-Windows machines for no functional benefit.
-A warning is logged instead so the degraded behavior is visible rather
-than silent.
+A frameless (``overrideredirect``) window has no Windows taskbar entry, so a hidden
+proxy ``Toplevel`` stands in for it there. The app supports Windows only; elsewhere
+``_warn_if_unsupported_platform`` logs a warning and the proxy may do nothing.
 """
 
 from __future__ import annotations
