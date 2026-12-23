@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+A faster window with hundreds of tasks, a log file, a more forgiving `config.json` and a
+hardened release. `tasks.json`, `config.json` and `state.json` need no changes; run from
+source, the app moves them into `.data/` on its first start.
+
 ### Added
 
 - Fly Notes writes a log file, `fly-notes.log`, in the data folder. The `.exe` has no
@@ -287,7 +293,8 @@ the packaged `FlyNotes.exe`.
 Initial version: floating, always-on-top task widget with drag-to-reorder, grouping of
 completed tasks, configurable theme and taskbar-friendly minimize/restore.
 
-[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dbarretol/fly-notes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dbarretol/fly-notes/compare/v0.3.0...v1.0.0
