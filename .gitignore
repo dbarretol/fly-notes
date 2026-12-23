@@ -184,3 +184,5 @@ config.json
 state.json
 # Left behind when a save of tasks.json or state.json is interrupted
 *.tmp
+# The app's log file and its rotated copies
+fly-notes.log*
