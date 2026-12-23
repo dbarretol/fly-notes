@@ -150,6 +150,7 @@ class Strings:
     btn_minimize: str
     btn_pin_on: str
     btn_pin_off: str
+    btn_delete: str
 
 
 @dataclass(frozen=True, slots=True)

@@ -115,3 +115,23 @@ def test_resize_grips_use_header_color_along_the_header(root, cfg):
     finally:
         root.withdraw()
         ctrl._proxy.destroy()
+
+
+# ── Rounded corners (#143) ────────────────────
+
+
+def test_corners_are_requested_each_time_the_window_is_mapped(root, cfg, monkeypatch):
+    rounded = []
+    monkeypatch.setattr(window_controller_module, "round_corners", rounded.append)
+    win = tk.Toplevel(root)  # its own window: no other test's bindings
+    WindowController(win, cfg)
+    child = tk.Frame(win)
+    win.update()
+    rounded.clear()  # showing the window asked once already
+    try:
+        win.event_generate("<Map>")
+        child.event_generate("<Map>")  # a child's event reaches the window's bindings too
+        win.event_generate("<Map>")
+        assert rounded == [win, win]
+    finally:
+        win.destroy()

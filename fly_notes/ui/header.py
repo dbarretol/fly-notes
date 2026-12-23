@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..config import AppConfig
+from .icons import button_face
 
 
 class HeaderBar(tk.Frame):
@@ -45,16 +46,16 @@ class HeaderBar(tk.Frame):
         colors = self._cfg.colors
         # Packed from the right: close, then minimize, then the pin.
         self._close_btn = self._make_button(
-            self._cfg.string("btn_close"),
+            "btn_close",
             on_close,
             hover_bg=colors.btn_close_hover_bg,
             hover_fg=colors.text_on_danger,
         )
         self._min_btn = self._make_button(
-            self._cfg.string("btn_minimize"), on_minimize, hover_bg=colors.btn_header_hover_bg
+            "btn_minimize", on_minimize, hover_bg=colors.btn_header_hover_bg
         )
         self._pin_btn = self._make_button(
-            "",
+            "btn_pin_on",
             on_toggle_pin or "",
             hover_bg=colors.btn_header_hover_bg,
             padx=self._cfg.spacing.md,
@@ -63,14 +64,16 @@ class HeaderBar(tk.Frame):
 
     def _make_button(
         self,
-        text: str,
+        key: str,
         command: Callable[[], None] | str,
         hover_bg: str,
         hover_fg: str | None = None,
         padx: int | None = None,
     ) -> tk.Button:
-        """A flat header button that takes *hover_bg* (and *hover_fg*) under the pointer."""
+        """A flat header button labelled ``strings.<key>`` (an icon by default, see
+        ``button_face``) that takes *hover_bg* (and *hover_fg*) under the pointer."""
         colors = self._cfg.colors
+        text, font = button_face(self._cfg, self, key, self._cfg.fonts.header)
         hover_fg = hover_fg or colors.header_icon
         button = tk.Button(
             self,
@@ -82,7 +85,7 @@ class HeaderBar(tk.Frame):
             activebackground=hover_bg,
             activeforeground=hover_fg,
             padx=self._cfg.spacing.lg if padx is None else padx,
-            font=self._cfg.fonts.header,
+            font=font,
             cursor="hand2",
             relief="flat",
         )
@@ -93,7 +96,9 @@ class HeaderBar(tk.Frame):
 
     def set_pinned(self, pinned: bool) -> None:
         """Show whether the window currently stays on top."""
-        self._pin_btn.config(text=self._cfg.string("btn_pin_on" if pinned else "btn_pin_off"))
+        key = "btn_pin_on" if pinned else "btn_pin_off"
+        text, font = button_face(self._cfg, self, key, self._cfg.fonts.header)
+        self._pin_btn.config(text=text, font=font)
 
     @property
     def pin_text(self) -> str:

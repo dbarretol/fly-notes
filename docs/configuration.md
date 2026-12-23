@@ -33,8 +33,20 @@ The full list of keys and their defaults is `DEFAULT_CONFIG` in
 [`fly_notes/config/defaults.py`](../fly_notes/config/defaults.py).
 
 Texts show exactly as you write them, including the section titles: `section_pending`
-(default `"To do ({count})"`) and `section_completed` (default `"Done ({count})"`) are not
-put in capitals. `{count}` is the number of tasks in the section.
+(default `"To do"`) and `section_completed` (default `"Done"`) are not put in capitals. The
+task counts are in the footer ("2 of 6 done"); to show them in a section title or in the
+"Clear completed" link too, add `{count}`, the number of tasks it covers:
+
+```json
+{
+  "strings": { "section_pending": "To do ({count})", "clear_completed": "Clear completed ({count})" }
+}
+```
+
+The header buttons and the row's delete button are drawn as icons from Segoe Fluent Icons
+(Windows 11) or Segoe MDL2 Assets (Windows 10). Setting `btn_pin_on`, `btn_pin_off`,
+`btn_minimize`, `btn_close` or `btn_delete` shows that text instead, in the header or footer
+font.
 
 ## Dark theme
 

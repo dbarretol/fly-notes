@@ -12,6 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of always in capitals. The defaults are now "To do" and "Done". ([#137])
 - The new-task field has inner padding: the text no longer touches the border, and it starts
   in the same column as the task checkboxes. ([#142])
+- The header buttons are icons from Segoe Fluent Icons (Segoe MDL2 Assets on Windows 10): a pin,
+  filled while the window stays on top, then minimize and close. A task's delete button is a
+  trash can instead of the same ✕ that closes the app. A text set for `btn_pin_on`,
+  `btn_pin_off`, `btn_minimize`, `btn_close` or the new `btn_delete` in `config.json` is still
+  shown as written. ([#140])
+- Task counts appear once, in the footer ("2 of 6 done"). The section titles and the "Clear
+  completed" link no longer repeat them; add `{count}` to their strings in `config.json` to
+  bring them back. ([#141])
+- On Windows 11 the window has rounded corners and the system shadow, like other windows.
+  Windows 10 keeps the square frame. ([#143])
 
 ### Fixed
 
@@ -373,4 +383,7 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#137]: https://github.com/dbarretol/fly-notes/issues/137
 [#138]: https://github.com/dbarretol/fly-notes/issues/138
 [#139]: https://github.com/dbarretol/fly-notes/issues/139
+[#140]: https://github.com/dbarretol/fly-notes/issues/140
+[#141]: https://github.com/dbarretol/fly-notes/issues/141
 [#142]: https://github.com/dbarretol/fly-notes/issues/142
+[#143]: https://github.com/dbarretol/fly-notes/issues/143

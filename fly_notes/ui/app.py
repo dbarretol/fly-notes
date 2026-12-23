@@ -219,7 +219,7 @@ class FlyNotesApp:
 
         self.root.bind("<FocusIn>", self._on_app_focus_in)
         self.root.bind("<FocusOut>", self._on_app_focus_out)
-        self.root.bind("<Map>", lambda _: self._apply_always_on_top())
+        self.root.bind("<Map>", lambda _: self._apply_always_on_top(), add="+")
 
         # Shortcuts
         self._bind_shortcut("close", lambda _: self._on_close())

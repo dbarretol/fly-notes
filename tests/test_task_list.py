@@ -278,8 +278,8 @@ def test_section_headers_are_bold_and_use_dedicated_color(root, tmp_path, cfg):
 
     labels = [w for w in task_list.inner_frame.pack_slaves() if isinstance(w, tk.Label)]
     texts = {lbl.cget("text") for lbl in labels}
-    assert "To do (1)" in texts
-    assert "Done (1)" in texts
+    assert "To do" in texts
+    assert "Done" in texts
     for lbl in labels:
         assert lbl.cget("fg") == cfg.colors.section_header
         assert "bold" in str(lbl.cget("font"))
@@ -502,6 +502,13 @@ def _spy_pack(widgets):
 
 
 def test_repack_reuses_section_headers_and_updates_their_counts(root, cfg):
+    # The default titles have no count (#141); a "{count}" in config.json still works.
+    cfg = dataclasses.replace(
+        cfg,
+        strings=dataclasses.replace(
+            cfg.strings, section_pending="To do ({count})", section_completed="Done ({count})"
+        ),
+    )
     task_list, widgets = _list_with(root, cfg, 3, completed={2})
     try:
         children = set(task_list.inner_frame.winfo_children())
