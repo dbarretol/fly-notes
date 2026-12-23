@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+A new look, paper and ink, in both themes: clearer icons, counts shown once, rounded corners on
+Windows 11, and fixes for long tasks and the empty list. `tasks.json`, `config.json` and
+`state.json` need no changes; colors, fonts and strings you set in `config.json` still win
+over the new defaults.
+
 ### Changed
 
 - Section titles show `strings.section_pending` and `strings.section_completed` as written,
@@ -325,7 +332,8 @@ the packaged `FlyNotes.exe`.
 Initial version: floating, always-on-top task widget with drag-to-reorder, grouping of
 completed tasks, configurable theme and taskbar-friendly minimize/restore.
 
-[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/dbarretol/fly-notes/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dbarretol/fly-notes/compare/v1.0.0...v1.1.0
