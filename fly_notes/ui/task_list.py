@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from ..config import AppConfig
@@ -243,12 +243,18 @@ class TaskListView(tk.Frame):
 
     def remove_task(self, task_id: str) -> None:
         """Remove a task's row, built or not."""
+        self.remove_tasks([task_id])
+
+    def remove_tasks(self, task_ids: Iterable[str]) -> None:
+        """Remove the rows of *task_ids*, built or not, in one pass over the list."""
+        doomed = set(task_ids)
+        kept: list[Row] = []
         for row in self._rows:
-            if row.task_id == task_id:
-                self._rows.remove(row)
-                if isinstance(row, TaskItem):
-                    row.destroy()
-                return
+            if row.task_id not in doomed:
+                kept.append(row)
+            elif isinstance(row, TaskItem):
+                row.destroy()
+        self._rows = kept
 
     def repack(self) -> None:
         """Bring the rendered rows in line with the task order, grouping and cap.
@@ -324,16 +330,24 @@ class TaskListView(tk.Frame):
         """
         visual = self.visual_order()
         limit = self._cfg.settings.max_visible_tasks + self._extra_visible
-        return [self._built(r) for r in visual[:limit]], max(0, len(visual) - limit)
+        # Where each row sits in self._rows, found once (and only if a row must be built).
+        positions: dict[int, int] = {}
+        widgets: list[TaskItem] = []
+        for row in visual[:limit]:
+            if isinstance(row, TaskItem):
+                widgets.append(row)
+                continue
+            if not positions:
+                positions = {id(r): i for i, r in enumerate(self._rows)}
+            widgets.append(self._built(row, positions[id(row)]))
+        return widgets, max(0, len(visual) - limit)
 
-    def _built(self, row: Row) -> TaskItem:
-        """The TaskItem for *row*, building it in place if it is still lazy."""
-        if isinstance(row, TaskItem):
-            return row
+    def _built(self, row: LazyRow, index: int) -> TaskItem:
+        """Build the TaskItem of the lazy *row*, at *index* of the insertion order."""
         widget = row.create()
         widget.completed_var.set(row.completed_var.get())
         widget.bind_scroll(self._on_mousewheel)
-        self._rows[self._rows.index(row)] = widget
+        self._rows[index] = widget
         return widget
 
     def _layout(self) -> list[tk.Widget]:
@@ -417,7 +431,6 @@ class TaskListView(tk.Frame):
         )
 
     def _update_scroll_region(self) -> None:
-        self._inner.update_idletasks()
         bbox = self._canvas.bbox("all")
         if bbox:
             self._canvas.config(scrollregion=bbox)

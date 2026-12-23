@@ -19,6 +19,7 @@ from .drawing import (
     RoundedRect,
     blend_alpha_hex,
     draw_rounded_rect,
+    is_transparent_hex,
     move_rounded_rect,
     recolor_rounded_rect,
 )
@@ -103,7 +104,8 @@ class TaskItem(tk.Frame):
             self._cfg.colors.item_bg_completed if completed else self._cfg.colors.item_bg
         )
         self._radius = self._cfg.settings.border_radius
-        self._shadow_px = 2
+        # A fully transparent shadow (both presets) is neither drawn nor given room.
+        self._shadow_px = 0 if is_transparent_hex(self._cfg.colors.shadow_color) else 2
         # shadow_color has an alpha channel Tk can't draw: flatten it once.
         self._shadow_fill = blend_alpha_hex(
             self._cfg.colors.shadow_color, self._cfg.colors.content_bg
@@ -619,23 +621,24 @@ class TaskItem(tk.Frame):
 
         r = self._radius
         off = self._shadow_px
-        if self._card is None or self._shadow is None:
+        if self._card is None:
             # Shadow: a solid rounded rect offset down-right, drawn first so the
             # main card (drawn on top, inset by `off`) leaves only a thin sliver
             # visible along the bottom/right edges — a cheap drop-shadow with no
             # real alpha compositing support in Tk.
-            self._shadow = draw_rounded_rect(
-                self._card_canvas,
-                off,
-                off,
-                w,
-                h,
-                r,
-                fill=self._shadow_fill,
-                outline=self._shadow_fill,
-                width=0,
-                tags=("card",),
-            )
+            if off:
+                self._shadow = draw_rounded_rect(
+                    self._card_canvas,
+                    off,
+                    off,
+                    w,
+                    h,
+                    r,
+                    fill=self._shadow_fill,
+                    outline=self._shadow_fill,
+                    width=0,
+                    tags=("card",),
+                )
             self._card = draw_rounded_rect(
                 self._card_canvas,
                 0,
@@ -652,9 +655,10 @@ class TaskItem(tk.Frame):
             return
 
         # A resize (every row, on every motion event while the window is being
-        # resized) moves the existing fourteen items instead of recreating them.
+        # resized) moves the existing items instead of recreating them.
         if self._card_size != (w, h):
-            move_rounded_rect(self._card_canvas, self._shadow, off, off, w, h, r)
+            if self._shadow is not None:
+                move_rounded_rect(self._card_canvas, self._shadow, off, off, w, h, r)
             move_rounded_rect(self._card_canvas, self._card, 0, 0, w - off, h - off, r)
             self._card_size = (w, h)
         # Hover, focus, drag and status changes only change the colours.
