@@ -174,15 +174,62 @@ def test_load_config_ignores_unknown_keys(tmp_path, caplog):
     assert "nope" in caplog.text and "settings.typo_width" in caplog.text
 
 
-@pytest.mark.parametrize(
-    "content",
-    ["not json", "[1, 2]", json.dumps({"settings": {"default_width": "wide"}})],
-)
-def test_load_config_falls_back_to_the_defaults_on_a_bad_file(tmp_path, content):
+@pytest.mark.parametrize("content", ["not json", "[1, 2]", '"dark"'])
+def test_load_config_falls_back_to_the_defaults_on_an_unreadable_file(tmp_path, content):
     config_file = tmp_path / "config.json"
     config_file.write_text(content, encoding="utf-8")
-    cfg = load_config(config_file, _paths(tmp_path))
+    problems = []
+    cfg = load_config(config_file, _paths(tmp_path), problems)
+    assert cfg.colors == default_config().colors
+    assert cfg.settings == default_config(cfg.settings.tasks_file).settings
+    assert len(problems) == 1 and "could not be read" in problems[0]
+
+
+def test_one_bad_value_keeps_the_theme_and_the_other_values(tmp_path):
+    config_file = _write(
+        tmp_path / "config.json",
+        {
+            "settings": {"theme": "dark", "default_width": "wide", "min_width": 250},
+            "colors": {"header_bg": "#123456"},
+        },
+    )
+    problems = []
+    cfg = load_config(config_file, _paths(tmp_path), problems)
     assert cfg.settings.default_width == DEFAULT_CONFIG["settings"]["default_width"]
+    assert cfg.settings.theme == "dark"
+    assert cfg.settings.min_width == 250
+    assert cfg.colors.header_bg == "#123456"
+    assert cfg.colors.content_bg == DARK_COLORS["content_bg"]
+    assert len(problems) == 1 and "settings.default_width" in problems[0]
+
+
+def test_a_section_that_is_not_an_object_uses_its_defaults(tmp_path):
+    config_file = _write(
+        tmp_path / "config.json", {"colors": "dark", "settings": {"min_width": 250}}
+    )
+    problems = []
+    cfg = load_config(config_file, _paths(tmp_path), problems)
+    assert cfg.colors == default_config().colors
+    assert cfg.settings.min_width == 250
+    assert len(problems) == 1 and problems[0].startswith("colors:")
+
+
+def test_every_bad_value_is_reported(tmp_path):
+    config_file = _write(
+        tmp_path / "config.json",
+        {
+            "spacing": {"md": -1},
+            "fonts": {"body": ["Segoe UI", "big"]},
+            "strings": {"undo_action": 5},
+        },
+    )
+    problems = []
+    load_config(config_file, _paths(tmp_path), problems)
+    assert [p.split(":")[0] for p in problems] == [
+        "spacing.md",
+        "fonts.body",
+        "strings.undo_action",
+    ]
 
 
 def test_load_config_resolves_a_relative_tasks_file_in_the_data_folder(tmp_path):
@@ -301,21 +348,45 @@ def test_strings_must_be_text():
 
 
 @pytest.mark.parametrize(
-    "user_cfg",
+    ("section", "key", "value"),
     [
-        {"settings": {"min_width": 500}},  # above default_width
-        {"settings": {"max_visible_tasks": 0}},
-        {"transparency": {"inactive": 1.0, "active": 0.5}},
-        {"fonts": {"body": ["Segoe UI", "big"]}},
-        {"shortcuts": {"undo": ""}},
+        ("settings", "max_visible_tasks", 0),
+        ("fonts", "body", ["Segoe UI", "big"]),
+        ("shortcuts", "undo", ""),
+        ("colors", "header_bg", "yellow"),
+        ("transparency", "active", 2),
     ],
 )
-def test_load_config_falls_back_to_the_defaults_on_a_new_check(tmp_path, user_cfg):
-    config_file = _write(tmp_path / "config.json", user_cfg)
-    cfg = load_config(config_file, _paths(tmp_path))
-    assert cfg.settings == default_config(cfg.settings.tasks_file).settings
-    assert cfg.transparency == default_config().transparency
-    assert cfg.fonts == default_config().fonts
+def test_an_invalid_value_uses_its_default_and_keeps_the_rest(tmp_path, section, key, value):
+    config_file = _write(tmp_path / "config.json", {section: {key: value}, "spacing": {"md": 3}})
+    problems = []
+    cfg = load_config(config_file, _paths(tmp_path), problems)
+    expected = DEFAULT_CONFIG[section][key]
+    assert getattr(getattr(cfg, section), key) == (
+        tuple(expected) if section == "fonts" else expected
+    )
+    assert cfg.spacing.md == 3
+    assert len(problems) == 1 and f"{section}.{key}" in problems[0]
+
+
+@pytest.mark.parametrize(
+    ("section", "pair", "other"),
+    [
+        ("settings", {"min_width": 500, "default_width": 400}, {"min_height": 120}),
+        ("settings", {"min_height": 900, "default_height": 500}, {"min_width": 250}),
+        ("transparency", {"inactive": 1.0, "active": 0.5}, {}),
+    ],
+)
+def test_a_contradicting_pair_resets_both_keys(tmp_path, section, pair, other):
+    config_file = _write(tmp_path / "config.json", {section: {**pair, **other}})
+    problems = []
+    cfg = load_config(config_file, _paths(tmp_path), problems)
+    values = getattr(cfg, section)
+    for key in pair:
+        assert getattr(values, key) == DEFAULT_CONFIG[section][key], key
+    for key, value in other.items():
+        assert getattr(values, key) == value, key
+    assert len(problems) == 1 and "both use their defaults" in problems[0]
 
 
 def test_removed_animation_ms_is_ignored_not_an_error(tmp_path, caplog):
@@ -367,13 +438,14 @@ def test_colours_in_the_file_override_the_preset(tmp_path):
     assert cfg.colors.content_bg == DARK_COLORS["content_bg"]
 
 
-@pytest.mark.parametrize("theme", ["Dark", "blue", "", None, 1])
-def test_an_unknown_theme_falls_back_to_the_defaults(tmp_path, caplog, theme):
+@pytest.mark.parametrize("theme", ["Dark", "blue", "", None, 1, ["dark"]])
+def test_an_unknown_theme_uses_light_and_keeps_the_rest(tmp_path, caplog, theme):
     config_file = _write(tmp_path / "config.json", {"settings": {"theme": theme, "min_width": 250}})
     with caplog.at_level(logging.WARNING, logger="fly_notes.config"):
         cfg = load_config(config_file, _paths(tmp_path))
     assert cfg.settings.theme == "light"
-    assert cfg.settings.min_width == DEFAULT_CONFIG["settings"]["min_width"]
+    assert dataclasses.asdict(cfg.colors) == DEFAULT_CONFIG["colors"]
+    assert cfg.settings.min_width == 250
     assert "settings.theme" in caplog.text
 
 
