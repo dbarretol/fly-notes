@@ -22,7 +22,7 @@ flowchart TD
     end
 
     subgraph platform["platform/"]
-        win["window_controller.py<br/>drag, resize, taskbar proxy"]
+        win["window_controller.py · window_frame.py<br/>drag, resize, taskbar proxy, rounded corners"]
         state["window_state.py<br/>state.json, monitor checks"]
         single["single_instance.py<br/>one copy per tasks file"]
     end
