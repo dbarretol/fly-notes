@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the rows near the view are laid out, and the others are built as you scroll to them. With
   300 tasks, startup went from about 1.4 s to 0.2 s, and one resize step from about 0.8 s to
   0.06 s. ([#122])
+- Run from source, Fly Notes keeps its data in a `.data/` folder in the project, which git
+  ignores, instead of in the project folder itself. The first start moves the existing files
+  there and notes it in the log. A relative `settings.tasks_file` is now taken from `.data/`.
+  ([#99])
+- `main.py` is gone: from source, run `uv run fly-notes` or `python -m fly_notes`. The window
+  icon now ships inside the package, so an installed copy shows it too. ([#100])
+- The configuration reference, the architecture notes and the development guide moved from the
+  README to [`docs/`](docs/). ([#117])
 
 ### Fixed
 
@@ -325,9 +333,11 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#93]: https://github.com/dbarretol/fly-notes/issues/93
 [#97]: https://github.com/dbarretol/fly-notes/issues/97
 [#98]: https://github.com/dbarretol/fly-notes/issues/98
+[#99]: https://github.com/dbarretol/fly-notes/issues/99
 [#100]: https://github.com/dbarretol/fly-notes/issues/100
 [#112]: https://github.com/dbarretol/fly-notes/issues/112
 [#113]: https://github.com/dbarretol/fly-notes/issues/113
 [#114]: https://github.com/dbarretol/fly-notes/issues/114
 [#115]: https://github.com/dbarretol/fly-notes/issues/115
+[#117]: https://github.com/dbarretol/fly-notes/issues/117
 [#122]: https://github.com/dbarretol/fly-notes/issues/122
