@@ -62,3 +62,83 @@ def test_a_log_file_that_cannot_be_created_is_skipped(tmp_path, monkeypatch):
     monkeypatch.setattr(__main__.sys, "stderr", None)
     handlers = __main__._log_handlers(blocker / "fly-notes.log")
     assert [type(h) for h in handlers] == [logging.NullHandler]
+
+
+def test_configure_logging_writes_to_the_log_file(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(__main__.logging, "basicConfig", lambda **kwargs: seen.update(kwargs))
+    __main__._configure_logging(tmp_path / "fly-notes.log")
+    files = [h for h in seen["handlers"] if isinstance(h, RotatingFileHandler)]
+    try:
+        assert seen["level"] == logging.INFO
+        assert [h.baseFilename for h in files] == [str(tmp_path / "fly-notes.log")]
+    finally:
+        for handler in seen["handlers"]:
+            handler.close()
+
+
+def test_main_builds_the_app_reports_config_problems_and_shows_the_window(monkeypatch):
+    """The normal start, with the window, the instance guard and the app replaced (#95)."""
+    calls = []
+    cfg = SimpleNamespace(settings=SimpleNamespace(tasks_file="C:/data/tasks.json"))
+
+    def load_config(problems):
+        problems.append("settings.theme: bad")
+        return cfg
+
+    class Guard:
+        def __init__(self, key):
+            calls.append(("guard", key == __main__.instance_key("C:/data/tasks.json")))
+
+        def acquire(self):
+            return True
+
+        def release(self):
+            pass
+
+        def show_requested(self):
+            return False
+
+    class Root:
+        def withdraw(self):
+            calls.append("withdraw")
+
+        def deiconify(self):
+            calls.append("deiconify")
+
+        def mainloop(self):
+            calls.append("mainloop")
+
+    class App:
+        def __init__(self, root, config):
+            calls.append(("app", config is cfg))
+            self.manager = SimpleNamespace(flush=lambda: None)
+
+        def listen_for_activation(self, show_requested):
+            calls.append("listen")
+
+        def report_config_problems(self, problems):
+            calls.append(("problems", problems))
+
+    exit_hooks = []
+    monkeypatch.setattr(__main__, "_configure_logging", lambda: None)
+    monkeypatch.setattr(__main__, "_configure_platform", lambda: None)
+    monkeypatch.setattr(__main__, "load_config", load_config)
+    monkeypatch.setattr(__main__, "SingleInstance", Guard)
+    monkeypatch.setattr(__main__.tk, "Tk", Root)
+    monkeypatch.setattr(__main__, "FlyNotesApp", App)
+    monkeypatch.setattr(__main__.atexit, "register", exit_hooks.append)
+
+    __main__.main()
+
+    assert calls == [
+        ("guard", True),
+        "withdraw",
+        ("app", True),
+        "listen",
+        ("problems", ["settings.theme: bad"]),
+        "deiconify",
+        "mainloop",
+    ]
+    # The instance lock is released and pending saves are flushed at exit.
+    assert len(exit_hooks) == 2

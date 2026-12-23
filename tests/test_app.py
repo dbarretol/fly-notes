@@ -780,3 +780,105 @@ def test_keyboard_navigation_reaches_tasks_that_are_not_built_yet(app_window, cf
         assert "t79" in {w.task_id for w in app._task_list.packed_order()}
     finally:
         app._on_close()
+
+
+# ── Paths the other tests don't reach (#95) ──
+
+
+def _drag_event(y_root):
+    return cast(tk.Event, types.SimpleNamespace(y_root=y_root))
+
+
+def test_dragging_does_nothing_without_a_drag_start_or_below_the_threshold(app_window, cfg):
+    app = _app_with_tasks(app_window, cfg, SAMPLE_TASKS)
+    try:
+        before = [t.id for t in app.manager.tasks]
+        row = _row(app, "c")
+        app._do_reorder(row, _drag_event(-1000))  # no drag started
+        app._start_reorder(row, _drag_event(500))
+        app._do_reorder(row, _drag_event(500 - cfg.settings.drag_threshold + 1))
+        assert [t.id for t in app.manager.tasks] == before
+
+        app._do_reorder(row, _drag_event(500 - cfg.settings.drag_threshold - 1))
+        assert [t.id for t in app.manager.tasks] == ["c", "a", "b", "d"]
+        app._stop_reorder(row, _drag_event(0))
+        assert app._dragging_item is None
+    finally:
+        app._on_close()
+
+
+def test_reorder_refuses_a_task_the_model_does_not_know(app_window, cfg):
+    app = _app_with_tasks(app_window, cfg, SAMPLE_TASKS)
+    try:
+        row = _row(app, "a")
+        stranger = TaskItem(app._task_list.inner_frame, cfg, task_id="nope", text="?")
+        try:
+            assert app._reorder(row, stranger) is False
+        finally:
+            stranger.destroy()
+        assert [t.id for t in app.manager.tasks] == ["a", "b", "c", "d"]
+    finally:
+        app._on_close()
+
+
+def test_a_declined_delete_confirmation_keeps_the_task(app_window, cfg, monkeypatch):
+    app = _app_with_tasks(app_window, cfg.with_settings(confirm_delete=True), SAMPLE_TASKS)
+    try:
+        asked = []
+        monkeypatch.setattr(
+            fly_notes_app.messagebox, "askyesno", lambda *a: asked.append(a) or False
+        )
+        app._delete_task(_row(app, "a"))
+        assert len(asked) == 1
+        assert app.manager.task_by_id("a") is not None
+        assert not app._footer.undo_visible
+    finally:
+        app._on_close()
+
+
+def test_clearing_with_nothing_completed_changes_nothing(app_window, cfg):
+    pending = [t for t in SAMPLE_TASKS if not t["completed"]]
+    app = _app_with_tasks(app_window, cfg, pending)
+    try:
+        app._clear_completed()
+        assert [t.id for t in app.manager.tasks] == ["a", "c"]
+        assert not app._footer.undo_visible
+    finally:
+        app._on_close()
+
+
+def test_adding_a_task_shows_its_row(app_window, cfg):
+    app = _app_with_tasks(app_window, cfg, [])
+    try:
+        app._add_new_task("Buy milk")
+        assert [r.task_id for r in app._task_list.visual_order()] == [app.manager.tasks[0].id]
+        assert app._task_list.task_widgets[0].task_text == "Buy milk"
+    finally:
+        app._on_close()
+
+
+def test_a_failing_activation_check_is_logged_and_polling_goes_on(app_window, cfg, caplog):
+    app = _app_with_tasks(app_window, cfg, [])
+    try:
+
+        def broken() -> bool:
+            raise RuntimeError("boom")
+
+        with caplog.at_level(logging.ERROR, logger=fly_notes_app.__name__):
+            app.listen_for_activation(broken)
+        assert "Could not handle a request to show the window" in caplog.text
+        assert app._activation_after_id is not None
+    finally:
+        app._on_close()
+
+
+def test_a_failure_saving_the_pin_setting_is_logged(app_window, cfg, monkeypatch, caplog):
+    app = _app_with_tasks(app_window, cfg, [])
+
+    def fail(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fly_notes_app, "save_always_on_top", fail)
+    with caplog.at_level(logging.ERROR, logger=fly_notes_app.__name__):
+        app._on_close()
+    assert "Could not save the always-on-top setting" in caplog.text
