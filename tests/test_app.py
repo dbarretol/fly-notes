@@ -251,8 +251,7 @@ def test_inline_edit_is_saved_to_the_model(app_window, tmp_path, monkeypatch, cf
         item.begin_edit()
         editor = item._editor
         assert editor is not None
-        editor.delete(0, tk.END)
-        editor.insert(0, "A edited")
+        editor.set("A edited")
         item.commit_edit()
 
         task = app.manager.task_by_id("a")
