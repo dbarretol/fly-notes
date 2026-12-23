@@ -55,8 +55,7 @@ Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json
   lighter frame around it. ([#98])
 - Resizing the window with many tasks is much faster: with 100 tasks, a quick drag that used to
   take seconds to catch up now follows the pointer. ([#112])
-- The window opens faster with many tasks: with 100 tasks, startup takes about a quarter less
-  time. ([#113])
+- The window opens slightly faster with many tasks. ([#113])
 
 ### Changed
 
