@@ -54,6 +54,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "entry_bg": "#FFFCE6",
         "entry_border": "#EEDF94",
         "btn_danger_bg": "#D92D20",
+        # The ✕ of the delete and close buttons on their red hover and pressed backgrounds.
+        "text_on_danger": "#FFFFFF",
         "btn_danger_hover": "#B42318",
         "btn_close_hover_bg": "#D92D20",
         "btn_header_hover_bg": "#F5E27E",
@@ -63,6 +65,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "drag_highlight": "#FFF1A6",
         "drag_border": "#A16207",
         "checkbox_check": "#3E8E4F",
+        # The check mark drawn on checkbox_check.
+        "checkbox_mark": "#FFFFFF",
         "checkbox_bg": "#FFFCE6",
         "checkbox_border": "#B3A055",
         "checkbox_hover_bg": "#E4F2D2",
@@ -183,6 +187,7 @@ DARK_COLORS: dict[str, str] = {
     "entry_bg": "#2B2820",
     "entry_border": "#3D392D",
     "btn_danger_bg": "#C82333",
+    "text_on_danger": "#FFFFFF",
     "btn_danger_hover": "#A71D2A",
     "btn_close_hover_bg": "#C82333",
     "btn_header_hover_bg": "#3A362B",
@@ -192,6 +197,7 @@ DARK_COLORS: dict[str, str] = {
     "drag_highlight": "#2F2B22",
     "drag_border": "#E0B341",
     "checkbox_check": "#4FA562",
+    "checkbox_mark": "#FFFFFF",
     "checkbox_bg": "#2B2820",
     "checkbox_border": "#8A8168",
     "checkbox_hover_bg": "#2C3A29",
@@ -267,9 +273,16 @@ _CONTRAST_PAIRS: list[tuple[str, str, float]] = [
     ("text_secondary", "content_bg", 4.5),
     ("section_header", "content_bg", 4.5),
     ("text_placeholder", "item_bg", 3.0),
+    ("header_icon", "header_bg", 4.5),
+    ("text_primary", "entry_bg", 4.5),
+    ("text_placeholder", "entry_bg", 3.0),
     ("link_color", "footer_bg", 4.5),
     ("link_color", "content_bg", 4.5),  # "Show N more" link in the task list
     ("empty_state_fg", "content_bg", 3.0),
+    ("text_on_danger", "btn_danger_bg", 4.5),  # delete button while hovered
+    ("text_on_danger", "btn_danger_hover", 4.5),  # delete button while pressed
+    ("text_on_danger", "btn_close_hover_bg", 4.5),  # close button while hovered
+    ("checkbox_mark", "checkbox_check", 3.0),  # a graphic, so the non-text minimum
 ]
 
 
@@ -288,7 +301,10 @@ def _is_color(value: Any) -> bool:
 
 def _validate_colors(colors: dict[str, str]) -> None:
     for key, val in colors.items():
-        if not _is_color(val):
+        digits = val.lstrip("#") if isinstance(val, str) else ""
+        # Tk accepts #RGB and #RRGGBB only. The alpha in #RRGGBBAA is blended in
+        # Python for shadow_color, but no other colour key can use that form.
+        if not _is_color(val) or (len(digits) == 8 and key != "shadow_color"):
             raise ValueError(f"colors.{key}: '{val}' is not a valid hex colour")
 
 
@@ -463,6 +479,7 @@ class Colors:
     window_border: str
     header_icon: str
     btn_danger_bg: str
+    text_on_danger: str
     btn_danger_hover: str
     btn_close_hover_bg: str
     btn_header_hover_bg: str
@@ -471,6 +488,7 @@ class Colors:
     drag_highlight: str
     drag_border: str
     checkbox_check: str
+    checkbox_mark: str
     checkbox_bg: str
     checkbox_border: str
     checkbox_hover_bg: str

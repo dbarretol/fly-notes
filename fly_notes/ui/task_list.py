@@ -7,7 +7,6 @@ from collections.abc import Callable
 from typing import Any
 
 from ..config import AppConfig
-from .drawing import blend_alpha_hex
 from .task_item import BoolValue, TaskItem
 
 # Options of one ``pack()`` call.
@@ -90,11 +89,11 @@ class TaskListView(tk.Frame):
         )
 
         # "More content below" indicator — shown only while scrolled above
-        # the bottom. shadow_color has an alpha channel Tk can't render
-        # directly, so it's flattened onto content_bg once at construction.
+        # the bottom. It uses separator_color, not the card shadow: the themes
+        # make shadow_color fully transparent, which would hide the strip.
         self._bottom_shadow = tk.Frame(
             self,
-            bg=blend_alpha_hex(self._cfg.colors.shadow_color, self._cfg.colors.content_bg),
+            bg=self._cfg.colors.separator_color,
             height=3,
             bd=0,
             highlightthickness=0,
@@ -262,8 +261,13 @@ class TaskListView(tk.Frame):
         self._update_scroll_region()
 
     def update_canvas_width(self, width: int) -> None:
+        """Resize the rows to *width*.
+
+        Called on every motion event while the window is being resized, so it
+        doesn't flush the layout: Tk lays out a burst of events once, and the
+        inner frame's ``<Configure>`` updates the scroll region afterwards.
+        """
         self._canvas.itemconfigure(self._canvas_win_id, width=width)
-        self._update_scroll_region()
 
     # ── Private helpers ──────────────────────
 
@@ -283,8 +287,8 @@ class TaskListView(tk.Frame):
 
         Deliberately not routed through _make_section_label: this is a
         meta hint, not a structural section separator, so it keeps the
-        plain footer-sized link styling rather than the bold uppercase
-        header treatment.
+        plain footer-sized link styling rather than the semibold
+        section-header treatment.
         """
         link = tk.Label(
             self._inner,

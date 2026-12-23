@@ -6,6 +6,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-22
+
+Fixes for 1.1.0, and a faster window with many tasks. `tasks.json`, `config.json` and
+`state.json` need no changes.
+
+### Added
+
+- New color keys `text_on_danger`, for the ✕ of the delete and close buttons on their red
+  background, and `checkbox_mark`, for the check mark. Both were fixed at white and still default
+  to it. The contrast validation checks them too. ([#87])
+
+### Fixed
+
+- An 8-digit color (`#RRGGBBAA`) in `config.json` no longer stops the app from starting. Only
+  `shadow_color` accepts an alpha channel; in any other key it is rejected like any invalid
+  value, and the defaults are used. ([#83])
+- The strip at the bottom of the list that shows there are more tasks below is visible again, in
+  both themes. Since 1.1.0 it had the same color as the background; it now uses
+  `separator_color`. ([#84])
+- Two tasks with the same id in `tasks.json` no longer send every action to the first of them:
+  the repeated id is replaced with a new one when the file is loaded, and you are told. A
+  `completed` value that is not `true` or `false` (such as `"false"`) now counts as not
+  completed, with a warning. ([#85])
+- A completed task you drag and drop keeps its completed background. It used to get the
+  pending background until the pointer left it, which showed when `item_bg_completed` differs
+  from `item_bg`. ([#86])
+- Contrast validation now also covers `header_icon` on `header_bg`, `text_primary` on
+  `entry_bg` and `text_placeholder` on `entry_bg`, matching the keys added in 1.1.0. ([#87])
+- The resize grips along the header now use the header color, so they no longer draw a
+  lighter frame around it. ([#98])
+- Resizing the window with many tasks is much faster: with 100 tasks, a quick drag that used to
+  take seconds to catch up now follows the pointer. ([#112])
+- The window opens faster with many tasks: with 100 tasks, startup takes about a quarter less
+  time. ([#113])
+
+### Changed
+
+- The `.exe` is built without UPX compression, so a local build matches the released one, and
+  UPX-related antivirus false positives are less likely. ([#93])
+- The PyInstaller build spec moved to `packaging/FlyNotes.spec`. Build with
+  `uv run pyinstaller packaging/FlyNotes.spec --clean`. ([#100])
+
 ## [1.1.0] - 2026-11-27
 
 A visual refresh: Fly Notes now looks like a sticky note, with a matching app icon.
@@ -209,7 +251,8 @@ the packaged `FlyNotes.exe`.
 Initial version: floating, always-on-top task widget with drag-to-reorder, grouping of
 completed tasks, configurable theme and taskbar-friendly minimize/restore.
 
-[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/dbarretol/fly-notes/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/dbarretol/fly-notes/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dbarretol/fly-notes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dbarretol/fly-notes/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/dbarretol/fly-notes/compare/v0.2.0...v0.3.0
@@ -248,3 +291,13 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#66]: https://github.com/dbarretol/fly-notes/issues/66
 [#77]: https://github.com/dbarretol/fly-notes/issues/77
 [#79]: https://github.com/dbarretol/fly-notes/issues/79
+[#83]: https://github.com/dbarretol/fly-notes/issues/83
+[#84]: https://github.com/dbarretol/fly-notes/issues/84
+[#85]: https://github.com/dbarretol/fly-notes/issues/85
+[#86]: https://github.com/dbarretol/fly-notes/issues/86
+[#87]: https://github.com/dbarretol/fly-notes/issues/87
+[#93]: https://github.com/dbarretol/fly-notes/issues/93
+[#98]: https://github.com/dbarretol/fly-notes/issues/98
+[#100]: https://github.com/dbarretol/fly-notes/issues/100
+[#112]: https://github.com/dbarretol/fly-notes/issues/112
+[#113]: https://github.com/dbarretol/fly-notes/issues/113

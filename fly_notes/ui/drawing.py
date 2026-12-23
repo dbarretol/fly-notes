@@ -95,6 +95,25 @@ def draw_rounded_rect(
     return RoundedRect((a0, a1, a2, a3), (b0, b1), border)
 
 
+def move_rounded_rect(
+    canvas: tk.Canvas, rect: RoundedRect, x1: float, y1: float, x2: float, y2: float, r: float
+) -> None:
+    """Move and resize a rounded rectangle in place, without recreating its items.
+
+    Uses the same geometry as ``draw_rounded_rect``.
+    """
+    d = r * 2
+    a0, a1, a2, a3 = rect.corners
+    canvas.coords(a0, x1, y1, x1 + d, y1 + d)
+    canvas.coords(a1, x2 - d, y1, x2, y1 + d)
+    canvas.coords(a2, x1, y2 - d, x1 + d, y2)
+    canvas.coords(a3, x2 - d, y2 - d, x2, y2)
+    b0, b1 = rect.body
+    canvas.coords(b0, x1 + r, y1, x2 - r, y2)
+    canvas.coords(b1, x1, y1 + r, x2, y2 - r)
+    canvas.coords(rect.border, x1, y1, x2, y2)
+
+
 def recolor_rounded_rect(
     canvas: tk.Canvas, rect: RoundedRect, fill: str, outline: str, width: float
 ) -> None:

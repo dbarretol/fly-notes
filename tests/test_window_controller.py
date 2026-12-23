@@ -50,7 +50,7 @@ def test_resize_callback_receives_width_without_stale_reread(root, cfg):
 
 def test_icon_path_resolves_to_an_existing_bundled_asset():
     """Regression for 'no window icon': the .ico referenced by
-    WindowController/FlyNotes.spec must actually exist in the repo, not
+    WindowController/packaging/FlyNotes.spec must actually exist in the repo, not
     just be a path computed on faith."""
     assert ICON_PATH.exists()
     assert ICON_PATH.suffix == ".ico"
@@ -92,6 +92,27 @@ def test_proxy_close_delegates_to_on_close_callback(root, cfg):
     try:
         ctrl._on_proxy_close()
         assert calls == ["closed"]
+    finally:
+        root.withdraw()
+        ctrl._proxy.destroy()
+
+
+def test_resize_grips_use_header_color_along_the_header(root, cfg):
+    """The top and upper side grips must not frame the header in content_bg (#98)."""
+    ctrl = WindowController(root, cfg)
+    try:
+        ctrl.setup_resize_handles(
+            cfg.colors.content_bg,
+            header_color=cfg.colors.header_bg,
+            header_height=cfg.settings.header_height,
+        )
+        colors = [str(grip.cget("bg")).lower() for grip in ctrl._grip_widgets]
+        header = cfg.colors.header_bg.lower()
+        # n, ne, nw plus the two overlaid upper side portions
+        assert colors.count(header) == 5
+        assert cfg.colors.content_bg.lower() in colors
+        assert len(ctrl._grip_widgets) == 10
+        assert all(grip.bind("<Button-1>") for grip in ctrl._grip_widgets)
     finally:
         root.withdraw()
         ctrl._proxy.destroy()

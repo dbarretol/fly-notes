@@ -98,7 +98,7 @@ def test_task_item_card_canvas_gets_real_size_and_draws_rounded_shapes(root, cfg
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         assert item._card_canvas.winfo_width() > 1
         assert item._card_canvas.winfo_height() > 1
@@ -115,7 +115,7 @@ def test_task_item_hover_and_status_change_update_card_fill(root, cfg):
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         assert item._card_fill == cfg.colors.item_bg
 
@@ -140,7 +140,7 @@ def test_task_item_drag_active_toggles_outline_without_error(root, cfg):
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         item.set_drag_active(True)
         assert item._drag_active is True
@@ -417,7 +417,7 @@ def test_focused_row_draws_a_focus_ring(root, cfg):
         win.geometry("320x100+0+0")
         item = TaskItem(win, cfg, task_id="1", text="Sample task")
         item.pack(fill="x")
-        win.update_idletasks()
+        win.update()
 
         def outlines():
             return {
@@ -444,6 +444,59 @@ def test_pressed_delete_button_uses_btn_danger_hover(root, cfg):
     item.destroy()
 
 
+# ── Colours that used to be hard-coded (#87) ──
+
+
+def test_delete_button_glyph_uses_text_on_danger(root, cfg):
+    cfg = dataclasses.replace(cfg, colors=dataclasses.replace(cfg.colors, text_on_danger="#123456"))
+    item = TaskItem(root, cfg, task_id="1", text="Task")
+    try:
+        assert item._delete_btn.cget("activeforeground") == "#123456"
+        item._on_delete_btn_enter()
+        assert item._delete_btn.cget("fg") == "#123456"
+    finally:
+        item.destroy()
+
+
+def test_check_mark_uses_checkbox_mark(root, cfg):
+    cfg = dataclasses.replace(cfg, colors=dataclasses.replace(cfg.colors, checkbox_mark="#123456"))
+    item = TaskItem(root, cfg, task_id="1", text="Task", completed=True)
+    try:
+        lines = [i for i in item._check.find_all() if item._check.type(i) == "line"]
+        assert lines
+        assert {item._check.itemcget(i, "fill") for i in lines} == {"#123456"}
+    finally:
+        item.destroy()
+
+
+# ── Building rows without flushing (#113) ─────
+
+
+def test_building_a_row_does_not_flush_the_idle_queue(root, cfg, monkeypatch):
+    calls = []
+    monkeypatch.setattr(tk.Misc, "update_idletasks", lambda self: calls.append(self))
+    item = TaskItem(root, cfg, task_id="1", text="Sample task")
+    try:
+        assert calls == []
+    finally:
+        item.destroy()
+
+
+def test_initial_card_size_matches_the_laid_out_content(root, cfg):
+    """The placeholder size, added up from the children, is what Tk computes."""
+    for text in ("Short", LONG_TEXT):
+        item = TaskItem(root, cfg, task_id="1", text=text)
+        try:
+            width = int(item._card_canvas.cget("width"))
+            height = int(item._card_canvas.cget("height"))
+            item._content.update_idletasks()
+            span = 2 * item._radius + item._shadow_px
+            assert width == item._content.winfo_reqwidth() + span
+            assert height == item._content.winfo_reqheight() + span
+        finally:
+            item.destroy()
+
+
 # ── Cheap card redraws (#27) ──────────────────
 
 
@@ -452,7 +505,7 @@ def _drawn_item(root, cfg):
     win.geometry("320x100+0+0")
     item = TaskItem(win, cfg, task_id="1", text="Sample task")
     item.pack(fill="x")
-    win.update_idletasks()
+    win.update()
     assert item._card is not None, "the card should be drawn once the row has a size"
     return win, item
 
@@ -492,17 +545,47 @@ def test_focus_ring_is_recoloured_in_place(root, cfg):
         win.destroy()
 
 
-def test_a_new_size_redraws_the_card(root, cfg):
+def test_a_new_size_moves_the_card_without_recreating_it(root, cfg):
     win, item = _drawn_item(root, cfg)
     try:
-        before = item._card
+        canvas = item._card_canvas
+        items = canvas.find_withtag("card")
+        card, shadow = item._card, item._shadow
+        assert card is not None and shadow is not None
         w, h = item._card_size
-        item._redraw_card(w + 40, h)
-        after = item._card
-        assert after is not None and after is not before
-        assert item._card_size == (w + 40, h)
-        x1, _, x2, _ = item._card_canvas.coords(after.border)
-        assert x2 - x1 == w + 40 - item._shadow_px
+        item._redraw_card(w + 40, h + 10)
+
+        assert canvas.find_withtag("card") == items
+        assert item._card is card and item._shadow is shadow
+        assert item._card_size == (w + 40, h + 10)
+        off, r = item._shadow_px, item._radius
+        assert canvas.coords(card.border) == [0, 0, w + 40 - off, h + 10 - off]
+        assert canvas.coords(shadow.border) == [off, off, w + 40, h + 10]
+        # Bottom-right corner arc and the horizontal body follow the new size.
+        assert canvas.coords(card.corners[3]) == [
+            w + 40 - off - 2 * r,
+            h + 10 - off - 2 * r,
+            w + 40 - off,
+            h + 10 - off,
+        ]
+        assert canvas.coords(card.body[1]) == [0, r, w + 40 - off, h + 10 - off - r]
+    finally:
+        win.destroy()
+
+
+def test_a_resized_card_matches_a_freshly_drawn_one(root, cfg):
+    """Moving the items gives the same geometry as drawing them at that size."""
+    win, item = _drawn_item(root, cfg)
+    try:
+        w, h = item._card_size
+        item._redraw_card(w + 25, h + 7)
+        moved = [item._card_canvas.coords(i) for i in item._card_canvas.find_withtag("card")]
+
+        item._card_canvas.delete("card")
+        item._card = item._shadow = None
+        item._redraw_card(w + 25, h + 7)
+        fresh = [item._card_canvas.coords(i) for i in item._card_canvas.find_withtag("card")]
+        assert moved == fresh
     finally:
         win.destroy()
 
