@@ -8,8 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An 8-digit color (`#RRGGBBAA`) in `config.json` no longer stops the app from starting. Only
+  `shadow_color` accepts an alpha channel; in any other key it is rejected like any invalid
+  value, and the defaults are used. ([#83])
+- Two tasks with the same id in `tasks.json` no longer send every action to the first of them:
+  the repeated id is replaced with a new one when the file is loaded, and you are told. A
+  `completed` value that is not `true` or `false` (such as `"false"`) now counts as not
+  completed, with a warning. ([#85])
 - Contrast validation now also covers `header_icon` on `header_bg`, `text_primary` on
   `entry_bg` and `text_placeholder` on `entry_bg`, matching the keys added in 1.1.0. ([#87])
+- The resize grips along the header now use the header color, so they no longer draw a
+  lighter frame around it. ([#98])
+
+### Changed
+
+- The `.exe` is built without UPX compression, so a local build matches the released one, and
+  UPX-related antivirus false positives are less likely. ([#93])
+- The PyInstaller build spec moved to `packaging/FlyNotes.spec`. Build with
+  `uv run pyinstaller packaging/FlyNotes.spec --clean`. ([#100])
 
 ## [1.1.0] - 2026-11-27
 
@@ -253,4 +269,9 @@ completed tasks, configurable theme and taskbar-friendly minimize/restore.
 [#66]: https://github.com/dbarretol/fly-notes/issues/66
 [#77]: https://github.com/dbarretol/fly-notes/issues/77
 [#79]: https://github.com/dbarretol/fly-notes/issues/79
+[#83]: https://github.com/dbarretol/fly-notes/issues/83
+[#85]: https://github.com/dbarretol/fly-notes/issues/85
 [#87]: https://github.com/dbarretol/fly-notes/issues/87
+[#93]: https://github.com/dbarretol/fly-notes/issues/93
+[#98]: https://github.com/dbarretol/fly-notes/issues/98
+[#100]: https://github.com/dbarretol/fly-notes/issues/100
